@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Param, Patch, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Param, Patch, Req, UseGuards } from '@nestjs/common';
 import { MessagesService } from './messages.service';
 import { EditMessageByEvolutionIdDto } from './dto/edit-message-by-evolution-id.dto';
 import { N8nOrJwtAuthGuard } from '../auth/guards/n8n-or-jwt-auth.guard';
@@ -20,15 +20,24 @@ export class MessagesEvolutionController {
   editar(
     @Param('evolutionMessageId') evolutionMessageId: string,
     @Body() dto: EditMessageByEvolutionIdDto,
+    @Req() req: any,
   ) {
+    // req.user só existe se chamarem com JWT em vez da chave do n8n.
     return this.messagesService.editarPorEvolutionId(
       evolutionMessageId,
       dto.mensagem,
+      req.user,
     );
   }
 
   @Delete(':evolutionMessageId')
-  apagar(@Param('evolutionMessageId') evolutionMessageId: string) {
-    return this.messagesService.apagarPorEvolutionId(evolutionMessageId);
+  apagar(
+    @Param('evolutionMessageId') evolutionMessageId: string,
+    @Req() req: any,
+  ) {
+    return this.messagesService.apagarPorEvolutionId(
+      evolutionMessageId,
+      req.user,
+    );
   }
 }

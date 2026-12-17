@@ -36,8 +36,17 @@ export class UsersService {
     return semSenha;
   }
 
-  findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { email } });
+  // senha_hash tem select: false na entidade, então por padrão ele NÃO vem
+  // aqui. Só o login (AuthService) passa incluirSenha=true, que adiciona a
+  // coluna explicitamente via addSelect.
+  findByEmail(email: string, incluirSenha = false): Promise<User | null> {
+    const qb = this.usersRepository
+      .createQueryBuilder('user')
+      .where('user.email = :email', { email });
+    if (incluirSenha) {
+      qb.addSelect('user.senha_hash');
+    }
+    return qb.getOne();
   }
 
   async findAll(): Promise<Omit<User, 'senha_hash'>[]> {
@@ -69,28 +78,41 @@ export class UsersService {
       user.email = dto.email;
     }
 
-    if (dto.nome !== undefined) user.nome = dto.nome;
-    if (dto.departamento_id !== undefined) user.departamento_id = dto.departamento_id;
-    if (dto.role !== undefined) user.role = dto.role;
-    if (dto.senha) user.senha_hash = await bcrypt.hash(dto.senha, SALT_ROUNDS);
+    // update() parcial em vez de save(): a entidade foi carregada sem
+    // senha_hash (select: false) e um save() dela poderia tentar gravar a
+    // coluna como vazia. Aqui só as colunas alteradas vão pro UPDATE — a
+    // senha só muda se dto.senha vier.
+    const alteracoes: Partial<User> = { email: user.email };
+    if (dto.nome !== undefined) alteracoes.nome = dto.nome;
+    if (dto.departamento_id !== undefined) {
+      alteracoes.departamento_id = dto.departamento_id;
+    }
+    if (dto.role !== undefined) alteracoes.role = dto.role;
+    if (dto.senha) {
+      alteracoes.senha_hash = await bcrypt.hash(dto.senha, SALT_ROUNDS);
+    }
 
-    const salvo = await this.usersRepository.save(user);
+    await this.usersRepository.update(id, alteracoes);
+    const salvo = await this.findOneAtivo(id);
     const { senha_hash: _senha_hash, ...semSenha } = salvo;
     return semSenha;
   }
 
   async setAtivo(id: string, ativo: boolean): Promise<Omit<User, 'senha_hash'>> {
-    const user = await this.findOneAtivo(id);
-    user.ativo = ativo;
-    const salvo = await this.usersRepository.save(user);
+    await this.findOneAtivo(id);
+    // update() parcial pelo mesmo motivo do update() acima (senha_hash
+    // select: false não pode ir num save() da entidade carregada).
+    await this.usersRepository.update(id, { ativo });
+    const salvo = await this.findOneAtivo(id);
     const { senha_hash: _senha_hash, ...semSenha } = salvo;
     return semSenha;
   }
 
   async remove(id: string): Promise<void> {
-    const user = await this.findOneAtivo(id);
-    user.ativo = false;
-    user.excluido_em = new Date();
-    await this.usersRepository.save(user);
+    await this.findOneAtivo(id);
+    await this.usersRepository.update(id, {
+      ativo: false,
+      excluido_em: new Date(),
+    });
   }
 }

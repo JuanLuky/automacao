@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,6 +19,13 @@ import { TransferConversationDto } from './dto/transfer-conversation.dto';
 import { Message, MessageOrigin, MessageTipo } from '../messages/entities/message.entity';
 import { EventsGateway } from '../websocket/events.gateway';
 import { EvolutionService } from '../integrations/evolution/evolution.service';
+import {
+  UsuarioAutenticado,
+  garantirAcessoConversa,
+  garantirDepartamentoDoUsuario,
+  podeAcessarConversa,
+  temVisaoTotal,
+} from '../auth/usuario-autenticado';
 
 function inicioDoDiaLocal(dataIso: string): Date {
   const [ano, mes, dia] = dataIso.split('-').map(Number);
@@ -81,18 +89,21 @@ export class ConversationsService {
   // dependem da lista inteira). Com os dois presentes, devolve paginado —
   // usado pelas abas da fila, que só herdam o pequeno risco de paginação
   // client-side ficar pesada quando "finalizadas" acumular muitos registros.
-  findAll(filtros: {
-    status?: ConversationStatus;
-    departamento_id?: string;
-    busca?: string;
-    data_inicio?: string;
-    data_fim?: string;
-    pagina?: number;
-    por_pagina?: number;
-    tipo?: ConversationTipo;
-    tag_id?: string;
-    sem_ativo?: boolean;
-  }) {
+  findAll(
+    usuario: UsuarioAutenticado,
+    filtros: {
+      status?: ConversationStatus;
+      departamento_id?: string;
+      busca?: string;
+      data_inicio?: string;
+      data_fim?: string;
+      pagina?: number;
+      por_pagina?: number;
+      tipo?: ConversationTipo;
+      tag_id?: string;
+      sem_ativo?: boolean;
+    },
+  ) {
     // "aguardando" é fila de verdade — quem chegou primeiro deve aparecer
     // primeiro (FIFO), senão o atendente atenderia fora de ordem. Todo o
     // resto (em_atendimento, grupo, sem filtro de status) é histórico/
@@ -127,6 +138,33 @@ export class ConversationsService {
     qb.andWhere('conversation.tipo = :tipo', {
       tipo: filtros.tipo ?? ConversationTipo.CLIENTE,
     });
+
+    // Isolamento por departamento no servidor: atendente só lista o
+    // próprio setor (+ conversas atribuídas a ele e grupos, que não têm
+    // setor). Admin/supervisor listam tudo. O filtro departamento_id da
+    // query continua valendo por cima disso (AND) — pedir outro setor
+    // sendo atendente só devolve lista vazia, nunca vaza.
+    if (!temVisaoTotal(usuario)) {
+      if (usuario.departamento_id) {
+        qb.andWhere(
+          `(conversation.tipo = :tipoGrupo
+            OR conversation.atendente_id = :usuarioId
+            OR conversation.departamento_id = :usuarioDepartamentoId)`,
+          {
+            tipoGrupo: ConversationTipo.GRUPO,
+            usuarioId: usuario.id,
+            usuarioDepartamentoId: usuario.departamento_id,
+          },
+        );
+      } else {
+        // Atendente sem departamento: só as atribuídas a ele (+ grupos).
+        qb.andWhere(
+          `(conversation.tipo = :tipoGrupo
+            OR conversation.atendente_id = :usuarioId)`,
+          { tipoGrupo: ConversationTipo.GRUPO, usuarioId: usuario.id },
+        );
+      }
+    }
 
     if (filtros.status) {
       qb.andWhere('conversation.status = :status', { status: filtros.status });
@@ -258,10 +296,15 @@ export class ConversationsService {
   // mensagem recebida pra alimentar o histórico da aba Bot; sem ele (ex:
   // chamada antiga, ou alguém testando via curl) o comportamento é o mesmo
   // de antes, só sem guardar o texto.
+  // `usuario` só vem quando a chamada foi autenticada com JWT do painel;
+  // o n8n (x-n8n-api-key, sem usuário) chama sem ele e o comportamento é o
+  // de sempre. Com JWT de atendente, conversa de outro setor responde
+  // como se não existisse (não vaza nem a existência dela).
   async findConversaAtivaPorTelefone(
     telefone: string,
     texto?: string,
     nome?: string,
+    usuario?: UsuarioAutenticado,
   ): Promise<Conversation> {
     const conversa = await this.conversationsRepository
       .createQueryBuilder('conversation')
@@ -271,6 +314,10 @@ export class ConversationsService {
       })
       .orderBy('conversation.criado_em', 'DESC')
       .getOne();
+
+    if (conversa && usuario && !podeAcessarConversa(usuario, conversa)) {
+      throw new NotFoundException('Nenhuma conversa ativa para esse telefone.');
+    }
 
     if (!conversa) {
       // O n8n consulta esta rota pra CADA mensagem recebida, e só cai aqui
@@ -286,8 +333,17 @@ export class ConversationsService {
     return conversa;
   }
 
-  async create(dto: CreateConversationDto): Promise<Conversation> {
+  // `usuario` idem findConversaAtivaPorTelefone: n8n chama sem usuário
+  // (fluxo normal, sem restrição); se vier JWT do painel, atendente só
+  // cria conversa no próprio departamento.
+  async create(
+    dto: CreateConversationDto,
+    usuario?: UsuarioAutenticado,
+  ): Promise<Conversation> {
     const tipo = dto.tipo ?? ConversationTipo.CLIENTE;
+    if (usuario && tipo !== ConversationTipo.GRUPO) {
+      garantirDepartamentoDoUsuario(usuario, dto.departamento_id);
+    }
     const conversa = this.conversationsRepository.create({
       telefone: dto.telefone,
       cliente_nome: dto.cliente_nome,
@@ -409,8 +465,11 @@ export class ConversationsService {
   // assinatura, envio pela Evolution, persistência e socket.
   async iniciar(
     dto: StartConversationDto,
-    atendenteId: string,
+    usuario: UsuarioAutenticado,
   ): Promise<{ conversa: Conversation; ja_existia: boolean }> {
+    // Atendente só abre atendimento no próprio setor (admin/supervisor,
+    // qualquer um).
+    garantirDepartamentoDoUsuario(usuario, dto.departamento_id);
     const telefoneDigitado = normalizarTelefoneDigitado(dto.telefone);
     if (telefoneDigitado.length < 10) {
       throw new BadRequestException('Número de telefone incompleto.');
@@ -442,6 +501,13 @@ export class ConversationsService {
       .getOne();
 
     if (emAberto) {
+      if (!podeAcessarConversa(usuario, emAberto)) {
+        // Existe, mas é de outro setor/atendente: avisa sem devolver os
+        // dados da conversa alheia.
+        throw new ForbiddenException(
+          'Já existe um atendimento em aberto para esse número em outro setor.',
+        );
+      }
       return { conversa: emAberto, ja_existia: true };
     }
 
@@ -454,7 +520,7 @@ export class ConversationsService {
         tipo: ConversationTipo.CLIENTE,
         departamento_id: dto.departamento_id,
         status: ConversationStatus.EM_ATENDIMENTO,
-        atendente_id: atendenteId,
+        atendente_id: usuario.id,
       }),
     );
 
@@ -472,8 +538,13 @@ export class ConversationsService {
   // Usada pela tela de chat (não existe GET /conversations/:id — só a lista
   // paginada — este método serve um único registro por id, tanto cliente
   // quanto grupo).
-  async buscarPorId(id: string): Promise<Conversation> {
-    return this.buscarOuFalhar(id);
+  async buscarPorId(
+    id: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<Conversation> {
+    const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
+    return conversa;
   }
 
   // Nome + foto ao vivo do WhatsApp — nunca persistido (mesmo espírito de
@@ -485,8 +556,10 @@ export class ConversationsService {
   async buscarInfoWhatsapp(
     id: string,
     instance: string,
+    usuario: UsuarioAutenticado,
   ): Promise<{ nome: string | null; foto_url: string | null }> {
     const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
 
     if (conversa.tipo === ConversationTipo.GRUPO) {
       const info = await this.evolutionService.getGroupInfo(instance, conversa.telefone);
@@ -520,8 +593,10 @@ export class ConversationsService {
     id: string,
     instance: string,
     participante: string,
+    usuario: UsuarioAutenticado,
   ): Promise<{ foto_url: string | null }> {
     const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
 
     let numero = participante;
     if (conversa.tipo === ConversationTipo.GRUPO) {
@@ -541,8 +616,12 @@ export class ConversationsService {
     return { foto_url: (info?.profilePictureUrl as string) ?? null };
   }
 
-  async assumir(id: string, atendenteId: string): Promise<Conversation> {
+  async assumir(
+    id: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<Conversation> {
     const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
     this.recusarSeGrupo(conversa, 'assumir');
 
     if (conversa.status !== ConversationStatus.AGUARDANDO) {
@@ -552,7 +631,7 @@ export class ConversationsService {
     }
 
     conversa.status = ConversationStatus.EM_ATENDIMENTO;
-    conversa.atendente_id = atendenteId;
+    conversa.atendente_id = usuario.id;
 
     const atualizada = await this.conversationsRepository.save(conversa);
     this.eventsGateway.emitConversaAtualizada(atualizada);
@@ -562,8 +641,13 @@ export class ConversationsService {
   async transferir(
     id: string,
     dto: TransferConversationDto,
+    usuario: UsuarioAutenticado,
   ): Promise<Conversation> {
     const conversa = await this.buscarOuFalhar(id);
+    // Só transfere quem tem acesso à conversa hoje (setor atual, dono, ou
+    // visão total) — o destino pode ser qualquer setor, é o ponto da
+    // transferência.
+    garantirAcessoConversa(usuario, conversa);
     this.recusarSeGrupo(conversa, 'transferir');
 
     if (conversa.status === ConversationStatus.FINALIZADO) {
@@ -572,6 +656,7 @@ export class ConversationsService {
       );
     }
 
+    const departamentoOrigemId = conversa.departamento_id;
     conversa.departamento_id = dto.departamento_destino_id;
     conversa.status = ConversationStatus.AGUARDANDO;
     conversa.atendente_id = null;
@@ -588,12 +673,21 @@ export class ConversationsService {
       }),
     );
 
-    this.eventsGateway.emitConversaAtualizada(atualizada);
+    // Setor de origem também recebe o evento pra tirar a conversa da
+    // fila dele (o payload já aponta pro destino).
+    this.eventsGateway.emitConversaAtualizada(
+      atualizada,
+      departamentoOrigemId,
+    );
     return atualizada;
   }
 
-  async finalizar(id: string): Promise<Conversation> {
+  async finalizar(
+    id: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<Conversation> {
     const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
     this.recusarSeGrupo(conversa, 'finalizar');
 
     conversa.status = ConversationStatus.FINALIZADO;
@@ -609,11 +703,14 @@ export class ConversationsService {
   // nova. Se a conversa foi transferida antes de fechar, quem finaliza leva
   // o crédito (atendente_id no momento do finalizar, ver
   // ConversationsService.transferir/finalizar).
-  async metricas(filtro: {
-    departamento_id?: string;
-    data_inicio: string;
-    data_fim: string;
-  }) {
+  async metricas(
+    usuario: UsuarioAutenticado,
+    filtro: {
+      departamento_id?: string;
+      data_inicio: string;
+      data_fim: string;
+    },
+  ) {
     const qb = this.conversationsRepository
       .createQueryBuilder('conversation')
       .leftJoinAndSelect('conversation.departamento', 'departamento')
@@ -631,6 +728,21 @@ export class ConversationsService {
       qb.andWhere('conversation.departamento_id = :departamento_id', {
         departamento_id: filtro.departamento_id,
       });
+    }
+
+    // Atendente só vê métrica do próprio setor (ou só as dele, se não
+    // tiver setor) — admin/supervisor veem tudo. Vale por cima do filtro
+    // departamento_id da query (AND), igual ao findAll.
+    if (!temVisaoTotal(usuario)) {
+      if (usuario.departamento_id) {
+        qb.andWhere('conversation.departamento_id = :usuarioDepartamentoId', {
+          usuarioDepartamentoId: usuario.departamento_id,
+        });
+      } else {
+        qb.andWhere('conversation.atendente_id = :usuarioId', {
+          usuarioId: usuario.id,
+        });
+      }
     }
 
     const conversas = await qb.getMany();
@@ -697,8 +809,12 @@ export class ConversationsService {
     };
   }
 
-  async reabrir(id: string): Promise<Conversation> {
+  async reabrir(
+    id: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<Conversation> {
     const conversa = await this.buscarOuFalhar(id);
+    garantirAcessoConversa(usuario, conversa);
     this.recusarSeGrupo(conversa, 'reabrir');
 
     if (conversa.status !== ConversationStatus.FINALIZADO) {

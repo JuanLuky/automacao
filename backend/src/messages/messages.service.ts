@@ -14,7 +14,11 @@ import { CreateMessageDto } from "./dto/create-message.dto";
 import { EventsGateway } from "../websocket/events.gateway";
 import { EvolutionService } from "../integrations/evolution/evolution.service";
 import { MediaStorageService } from "./media-storage.service";
-import { User } from "../users/entities/user.entity";
+import { User, UserRole } from "../users/entities/user.entity";
+import {
+  UsuarioAutenticado,
+  garantirAcessoConversa,
+} from "../auth/usuario-autenticado";
 
 const LEGENDA_PADRAO_POR_TIPO: Record<string, string> = {
   [MessageTipo.IMAGEM]: "[imagem]",
@@ -129,7 +133,27 @@ export class MessagesService {
     private readonly mediaStorage: MediaStorageService,
   ) {}
 
-  async findByConversation(conversationId: string): Promise<MessageSemSenha[]> {
+  // Carrega a conversa e garante que o usuário do painel pode acessá-la
+  // (isolamento por departamento — ver auth/usuario-autenticado.ts).
+  private async buscarConversaDoUsuario(
+    conversationId: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<Conversation> {
+    const conversa = await this.conversationsRepository.findOne({
+      where: { id: conversationId },
+    });
+    if (!conversa) {
+      throw new NotFoundException("Conversa não encontrada.");
+    }
+    garantirAcessoConversa(usuario, conversa);
+    return conversa;
+  }
+
+  async findByConversation(
+    conversationId: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<MessageSemSenha[]> {
+    await this.buscarConversaDoUsuario(conversationId, usuario);
     const mensagens = await this.messagesRepository.find({
       where: { conversation_id: conversationId },
       order: { criado_em: "ASC" },
@@ -144,7 +168,9 @@ export class MessagesService {
   async getMedia(
     conversationId: string,
     id: string,
+    usuario: UsuarioAutenticado,
   ): Promise<{ buffer: Buffer; mimetype: string }> {
+    await this.buscarConversaDoUsuario(conversationId, usuario);
     const mensagem = await this.messagesRepository.findOne({
       where: { id, conversation_id: conversationId },
     });
@@ -160,9 +186,14 @@ export class MessagesService {
     };
   }
 
+  // `usuario` só vem quando a chamada foi autenticada com JWT do painel;
+  // o n8n (x-n8n-api-key, sem usuário) chama sem ele — mensagem de cliente
+  // continua entrando pra qualquer conversa, como sempre. Com JWT, vale o
+  // isolamento por departamento.
   async create(
     conversationId: string,
     dto: CreateMessageDto,
+    usuario?: UsuarioAutenticado,
   ): Promise<MessageSemSenha> {
     // Dedup: o n8n manda evolution_message_id quando registra uma mensagem
     // "fromMe" vinda do webhook — se já existe uma mensagem com esse mesmo
@@ -187,6 +218,24 @@ export class MessagesService {
     if (!conversa) {
       throw new NotFoundException("Conversa não encontrada.");
     }
+    if (usuario) {
+      garantirAcessoConversa(usuario, conversa);
+      // Posse: atendente não responde em conversa assumida por colega
+      // (admin/supervisor podem, pra cobrir ausência). Conversa ainda
+      // aguardando (sem atendente) segue o comportamento atual.
+      if (
+        dto.origem === MessageOrigin.ATENDENTE &&
+        !dto.origem_externa &&
+        conversa.tipo !== ConversationTipo.GRUPO &&
+        conversa.atendente_id &&
+        conversa.atendente_id !== usuario.id &&
+        usuario.role === UserRole.ATENDENTE
+      ) {
+        throw new ForbiddenException(
+          "Essa conversa está assumida por outro atendente.",
+        );
+      }
+    }
 
     const tipo = dto.tipo ?? MessageTipo.TEXTO;
 
@@ -201,6 +250,12 @@ export class MessagesService {
     let remetente: User | null = null;
     if (dto.origem === MessageOrigin.ATENDENTE && !dto.origem_externa) {
       if (conversa.tipo === ConversationTipo.GRUPO) {
+        // Painel autenticado: quem responde é quem está logado, não o
+        // atendente_id que vier no payload (não dá pra assinar como
+        // colega). Sem usuário (n8n) mantém o campo do DTO.
+        if (usuario) {
+          dto = { ...dto, atendente_id: usuario.id };
+        }
         if (!dto.atendente_id) {
           throw new BadRequestException(
             'Campo "atendente_id" é obrigatório para responder um grupo.',
@@ -439,14 +494,14 @@ export class MessagesService {
   async editar(
     conversationId: string,
     messageId: string,
-    atendenteId: string,
+    usuario: UsuarioAutenticado,
     novoTexto: string,
     instance: string,
   ): Promise<MessageSemSenha> {
     const mensagem = await this.buscarMensagemPropria(
       conversationId,
       messageId,
-      atendenteId,
+      usuario.id,
       "editar",
     );
     if (mensagem.tipo !== MessageTipo.TEXTO) {
@@ -460,12 +515,10 @@ export class MessagesService {
       );
     }
 
-    const conversa = await this.conversationsRepository.findOne({
-      where: { id: conversationId },
-    });
-    if (!conversa) {
-      throw new NotFoundException("Conversa não encontrada.");
-    }
+    const conversa = await this.buscarConversaDoUsuario(
+      conversationId,
+      usuario,
+    );
 
     const assinatura = montarAssinatura(mensagem.atendente ?? null);
     const textoWhatsapp = assinatura ? `${assinatura}\n\n${novoTexto}` : novoTexto;
@@ -501,6 +554,11 @@ export class MessagesService {
       conversation_id: conversationId,
       mensagem: novoTexto,
       editado_em: mensagem.editado_em,
+      // Roteamento do socket por room (ver EventsGateway) — o frontend
+      // ignora campos extras.
+      conversa_departamento_id: conversa.departamento_id,
+      conversa_atendente_id: conversa.atendente_id,
+      conversa_tipo: conversa.tipo,
     });
     return { ...mensagem, atendente: atendenteSemSenha };
   }
@@ -512,13 +570,13 @@ export class MessagesService {
   async apagar(
     conversationId: string,
     messageId: string,
-    atendenteId: string,
+    usuario: UsuarioAutenticado,
     instance: string,
   ): Promise<MessageSemSenha> {
     const mensagem = await this.buscarMensagemPropria(
       conversationId,
       messageId,
-      atendenteId,
+      usuario.id,
       "apagar",
     );
     if (Date.now() - mensagem.criado_em.getTime() > JANELA_APAGAR_MS) {
@@ -527,12 +585,10 @@ export class MessagesService {
       );
     }
 
-    const conversa = await this.conversationsRepository.findOne({
-      where: { id: conversationId },
-    });
-    if (!conversa) {
-      throw new NotFoundException("Conversa não encontrada.");
-    }
+    const conversa = await this.buscarConversaDoUsuario(
+      conversationId,
+      usuario,
+    );
 
     try {
       await this.evolutionService.apagarMensagemParaTodos(
@@ -559,6 +615,9 @@ export class MessagesService {
       id: mensagem.id,
       conversation_id: conversationId,
       apagado_em: mensagem.apagado_em,
+      conversa_departamento_id: conversa.departamento_id,
+      conversa_atendente_id: conversa.atendente_id,
+      conversa_tipo: conversa.tipo,
     });
     return { ...mensagem, atendente: atendenteSemSenha };
   }
@@ -580,9 +639,12 @@ export class MessagesService {
   // de substituir (nunca joga fora conteúdo real por um texto que a gente
   // não sabe se é verdade). Idempotente nesse ramo (reentrega do mesmo
   // evento pelo webhook não duplica a nota).
+  // `usuario` só vem se chamarem com JWT do painel em vez da chave do n8n
+  // (a rota é do n8n) — nesse caso vale o isolamento por departamento.
   async editarPorEvolutionId(
     evolutionMessageId: string,
     novoTexto?: string,
+    usuario?: UsuarioAutenticado,
   ): Promise<MessageSemSenha> {
     const mensagem = await this.messagesRepository.findOne({
       where: { evolution_message_id: evolutionMessageId },
@@ -592,6 +654,12 @@ export class MessagesService {
       throw new NotFoundException(
         "Nenhuma mensagem encontrada para esse evolution_message_id.",
       );
+    }
+    const conversa = await this.conversationsRepository.findOne({
+      where: { id: mensagem.conversation_id },
+    });
+    if (usuario && conversa) {
+      garantirAcessoConversa(usuario, conversa);
     }
 
     let textoFinal = novoTexto;
@@ -616,12 +684,16 @@ export class MessagesService {
       conversation_id: mensagem.conversation_id,
       mensagem: textoFinal,
       editado_em: mensagem.editado_em,
+      conversa_departamento_id: conversa?.departamento_id ?? null,
+      conversa_atendente_id: conversa?.atendente_id ?? null,
+      conversa_tipo: conversa?.tipo,
     });
     return { ...mensagem, atendente: atendenteSemSenha };
   }
 
   async apagarPorEvolutionId(
     evolutionMessageId: string,
+    usuario?: UsuarioAutenticado,
   ): Promise<MessageSemSenha> {
     const mensagem = await this.messagesRepository.findOne({
       where: { evolution_message_id: evolutionMessageId },
@@ -631,6 +703,12 @@ export class MessagesService {
       throw new NotFoundException(
         "Nenhuma mensagem encontrada para esse evolution_message_id.",
       );
+    }
+    const conversa = await this.conversationsRepository.findOne({
+      where: { id: mensagem.conversation_id },
+    });
+    if (usuario && conversa) {
+      garantirAcessoConversa(usuario, conversa);
     }
     const atendenteSemSenha = semSenha(mensagem.atendente ?? null);
     if (mensagem.apagado_em) {
@@ -648,6 +726,9 @@ export class MessagesService {
       id: mensagem.id,
       conversation_id: mensagem.conversation_id,
       apagado_em: mensagem.apagado_em,
+      conversa_departamento_id: conversa?.departamento_id ?? null,
+      conversa_atendente_id: conversa?.atendente_id ?? null,
+      conversa_tipo: conversa?.tipo,
     });
     return { ...mensagem, atendente: atendenteSemSenha };
   }

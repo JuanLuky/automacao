@@ -84,26 +84,50 @@ async function seed() {
     }
   }
 
-  const emailAdmin = 'admin@empresa.com';
-  const senhaAdmin = 'admin123'; // troque depois do primeiro login
+  // Admin inicial vem de env (ADMIN_EMAIL/ADMIN_PASSWORD) — nunca de valor
+  // hardcoded no código: quem tem acesso ao repo não pode saber a
+  // credencial inicial de uma instalação nova. Sem as envs o seed NÃO
+  // quebra (departamentos/configurações padrão continuam sendo criados),
+  // só pula a criação do admin com aviso — defina as envs e rode o seed de
+  // novo pra criar. Senha com menos de 8 caracteres também não cria: aviso
+  // claro em vez de subir um admin fraco em silêncio. A senha nunca é
+  // logada.
+  const emailAdmin = process.env.ADMIN_EMAIL?.trim();
+  const senhaAdmin = process.env.ADMIN_PASSWORD;
 
-  const adminExistente = await usersRepo.findOne({
-    where: { email: emailAdmin },
-  });
-
-  if (!adminExistente) {
-    const senha_hash = await bcrypt.hash(senhaAdmin, 10);
-    await usersRepo.save(
-      usersRepo.create({
-        nome: 'Administrador',
-        email: emailAdmin,
-        senha_hash,
-        role: UserRole.ADMIN,
-      }),
+  if (!emailAdmin || !senhaAdmin) {
+    console.warn(
+      'AVISO: ADMIN_EMAIL/ADMIN_PASSWORD não definidos — pulando a criação ' +
+        'do usuário admin. Defina as duas variáveis e rode o seed de novo.',
     );
-    console.log(`Usuário admin criado: ${emailAdmin} / senha: ${senhaAdmin}`);
+  } else if (!emailAdmin.includes('@')) {
+    console.warn(
+      'AVISO: ADMIN_EMAIL inválido — pulando a criação do usuário admin.',
+    );
+  } else if (senhaAdmin.length < 8) {
+    console.warn(
+      'AVISO: ADMIN_PASSWORD muito fraca (mínimo 8 caracteres) — pulando ' +
+        'a criação do usuário admin. Use uma senha mais forte e rode o seed de novo.',
+    );
   } else {
-    console.log('Usuário admin já existe, pulando.');
+    const adminExistente = await usersRepo.findOne({
+      where: { email: emailAdmin },
+    });
+
+    if (!adminExistente) {
+      const senha_hash = await bcrypt.hash(senhaAdmin, 10);
+      await usersRepo.save(
+        usersRepo.create({
+          nome: 'Administrador',
+          email: emailAdmin,
+          senha_hash,
+          role: UserRole.ADMIN,
+        }),
+      );
+      console.log(`Usuário admin criado: ${emailAdmin}`);
+    } else {
+      console.log('Usuário admin já existe, pulando.');
+    }
   }
 
   const businessHoursExistente = await businessHoursRepo.find({ take: 1 });

@@ -24,8 +24,11 @@ export class MessagesController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  findAll(@Param('conversationId') conversationId: string) {
-    return this.messagesService.findByConversation(conversationId);
+  findAll(
+    @Param('conversationId') conversationId: string,
+    @Req() req: any,
+  ) {
+    return this.messagesService.findByConversation(conversationId, req.user);
   }
 
   // Só o painel autenticado busca mídia de volta — o n8n só empurra mídia
@@ -35,11 +38,13 @@ export class MessagesController {
   async media(
     @Param('conversationId') conversationId: string,
     @Param('id') id: string,
+    @Req() req: any,
     @Res() res: Response,
   ) {
     const { buffer, mimetype } = await this.messagesService.getMedia(
       conversationId,
       id,
+      req.user,
     );
     res.set('Content-Type', mimetype);
     res.send(buffer);
@@ -54,8 +59,11 @@ export class MessagesController {
   create(
     @Param('conversationId') conversationId: string,
     @Body() dto: CreateMessageDto,
+    @Req() req: any,
   ) {
-    return this.messagesService.create(conversationId, dto);
+    // req.user só existe se autenticou com JWT do painel; via
+    // x-n8n-api-key vem undefined e o service mantém o fluxo do n8n.
+    return this.messagesService.create(conversationId, dto, req.user);
   }
 
   // Só o próprio painel autenticado edita/apaga — e o service ainda checa
@@ -71,7 +79,7 @@ export class MessagesController {
     return this.messagesService.editar(
       conversationId,
       id,
-      req.user.id,
+      req.user,
       dto.mensagem,
       dto.instance,
     );
@@ -88,7 +96,7 @@ export class MessagesController {
     return this.messagesService.apagar(
       conversationId,
       id,
-      req.user.id,
+      req.user,
       dto.instance,
     );
   }

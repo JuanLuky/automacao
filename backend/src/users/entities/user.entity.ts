@@ -13,10 +13,10 @@ export enum UserRole {
   ATENDENTE = 'atendente',
   // Como atendente (só vê a fila/dashboard do próprio setor por padrão),
   // mas pode alternar pra ver todos os setores via um toggle no painel
-  // (ver useVerTodosSetores no frontend) — controle inteiramente
-  // client-side, mesmo nível de confiança já documentado pra
-  // admin/atendente em fila e dashboard (o backend não filtra
-  // GET /conversations por papel).
+  // (ver useVerTodosSetores no frontend). O isolamento é garantido no
+  // backend (ver auth/usuario-autenticado.ts): atendente só acessa
+  // conversas do próprio departamento (+ atribuídas a ele e grupos);
+  // admin e supervisor têm visão total no servidor.
   SUPERVISOR = 'supervisor',
 }
 
@@ -31,8 +31,12 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  // Nunca retornar esse campo nas respostas da API (ver UserResponseDto)
-  @Column()
+  // Nunca retornar esse campo nas respostas da API nem no socket.
+  // select: false = o TypeORM não carrega a coluna em nenhuma query comum
+  // (find, relations, leftJoinAndSelect) — só quem pedir explicitamente
+  // com addSelect('user.senha_hash') recebe o hash, e isso só acontece no
+  // login (ver UsersService.findByEmail com incluirSenha).
+  @Column({ select: false })
   senha_hash: string;
 
   @Column({ type: 'uuid', nullable: true })
