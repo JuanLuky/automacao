@@ -18,6 +18,7 @@ import {
   tokenStorage,
   userStorage,
 } from "@/lib/api";
+import { disconnectSocket } from "@/lib/socket";
 import type { LoginPayload, User } from "@/types";
 
 /** Sem interação por esse tempo, o painel desloga sozinho. */
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(stored);
     } else if (token) {
       tokenStorage.clear();
+      disconnectSocket();
     }
     setIsLoading(false);
   }, []);
@@ -80,6 +82,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (saindo.current) return;
       saindo.current = true;
       tokenStorage.clear();
+      // O socket é singleton e sobreviveria à troca de rota: sem derrubar,
+      // ele seguiria autenticado como este usuário (recebendo os eventos
+      // do setor) na tela de login e na sessão de quem logar depois.
+      disconnectSocket();
       setUser(null);
       router.push(motivo ? `/login?motivo=${motivo}` : "/login");
     },

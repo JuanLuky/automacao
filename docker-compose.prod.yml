@@ -10,6 +10,9 @@
 #   - Serviço "migrate" (profile "ferramentas") roda migration/seed de dentro
 #     de um container, sem precisar de Node instalado na VPS.
 #   - Logs com rotação (senão o disco da VPS enche com o tempo).
+#   - Segredos com trava ${VAR:?...}: .env incompleto falha na hora, em vez de
+#     subir com segredo vazio. Healthcheck em todos os servicos (so observa —
+#     quem reinicia container travado e monitoramento externo/autoheal).
 #
 # Uso (a partir da raiz do repo, com .env criado a partir de .env.prod.example):
 #   docker compose -f docker-compose.prod.yml up -d --build
@@ -43,9 +46,9 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
     ports:
       # Só localhost da VPS — pra acessar de fora, túnel SSH.
       - "127.0.0.1:5433:5432"
@@ -55,7 +58,7 @@ services:
     networks:
       - atendimento-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:?defina POSTGRES_USER no .env}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -64,12 +67,18 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     logging: *logging
+    # Senha obrigatoria (P1-11): quem alcanca a rede interna nao entra sem ela.
+    # ATENCAO ao ativar numa instalacao existente: a credencial Redis dentro
+    # do n8n (host redis, porta 6379, banco 0) precisa ganhar esta senha.
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}
     volumes:
       - redis_data:/data
     networks:
       - atendimento-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -89,12 +98,12 @@ services:
     environment:
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
       AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
-      SERVER_URL: ${EVOLUTION_SERVER_URL}
+      SERVER_URL: ${EVOLUTION_SERVER_URL:?defina EVOLUTION_SERVER_URL no .env}
       CONFIG_SESSION_PHONE_CLIENT: ChatGPT
       CONFIG_SESSION_PHONE_NAME: Chrome
       DATABASE_ENABLED: "true"
       DATABASE_PROVIDER: postgresql
-      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/evolution_db
+      DATABASE_CONNECTION_URI: postgresql://${POSTGRES_USER:?defina POSTGRES_USER no .env}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/evolution_db
       DATABASE_CONNECTION_CLIENT_NAME: evolution_api
       DATABASE_SAVE_DATA_INSTANCE: "true"
       DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
@@ -104,7 +113,7 @@ services:
       DATABASE_SAVE_DATA_LABELS: "true"
       DATABASE_SAVE_DATA_HISTORIC: "true"
       CACHE_REDIS_ENABLED: "true"
-      CACHE_REDIS_URI: redis://redis:6379/1
+      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD:?defina REDIS_PASSWORD no .env}@redis:6379/1
       CACHE_REDIS_PREFIX_KEY: evolution_api
       CACHE_REDIS_SAVE_INSTANCES: "false"
       CACHE_LOCAL_ENABLED: "false"
@@ -113,6 +122,12 @@ services:
       WEBHOOK_GLOBAL_ENABLED: "false"
       LOG_LEVEL: "ERROR,WARN,INFO"
       LOG_COLOR: "false"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
     volumes:
       - evolution_instances:/evolution/instances
     networks:
@@ -134,18 +149,31 @@ services:
       DB_POSTGRESDB_HOST: postgres
       DB_POSTGRESDB_PORT: 5432
       DB_POSTGRESDB_DATABASE: n8n_db
-      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
       DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
-      EVOLUTION_SERVER_URL: ${EVOLUTION_SERVER_URL}
+      EVOLUTION_SERVER_URL: ${EVOLUTION_SERVER_URL:?defina EVOLUTION_SERVER_URL no .env}
       N8N_BASIC_AUTH_ACTIVE: "true"
-      N8N_BASIC_AUTH_USER: ${N8N_USER}
+      N8N_BASIC_AUTH_USER: ${N8N_USER:?defina N8N_USER no .env}
       N8N_BASIC_AUTH_PASSWORD: ${N8N_PASSWORD}
       N8N_HOST: localhost
       N8N_PORT: 5678
       N8N_PROTOCOL: http
       WEBHOOK_URL: http://localhost:5678/
       GENERIC_TIMEZONE: America/Sao_Paulo
+      # P0-5: chave que criptografa as credenciais dos workflows. FIXA no .env
+      # (guardado fora da VPS): sem ela, restaurar o banco n8n_db numa VPS nova
+      # deixa as credenciais ilegiveis. NUNCA trocar numa instalacao existente
+      # sem migrar as credenciais — se o n8n ja rodou sem esta variavel, a chave
+      # atual esta em /home/node/.n8n/config (volume n8n_data); copie ESSA pro
+      # .env (scripts/update.sh tenta fazer isso sozinho).
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?defina N8N_ENCRYPTION_KEY no .env}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
     volumes:
       - n8n_data:/home/node/.n8n
     networks:
@@ -162,16 +190,22 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/atendimento_db
       JWT_SECRET: ${JWT_SECRET}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
       EVOLUTION_API_URL: http://evolution-api:8080
       EVOLUTION_API_KEY: ${EVOLUTION_API_KEY}
       N8N_API_KEY: ${N8N_API_KEY}
-      CORS_ORIGIN: https://${DOMINIO_PAINEL}
+      CORS_ORIGIN: https://${DOMINIO_PAINEL:?defina DOMINIO_PAINEL no .env}  # socket deve usar a mesma origem (sem "*")
       PORT: 3000
       # Backend só é alcançado pelo Caddy (sem porta publicada) — confia em
       # 1 salto de proxy pra ler o IP real do cliente (limite do login).
       TRUST_PROXY: "1"
       TZ: America/Sao_Paulo
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     volumes:
       - ./backend/uploads:/app/uploads
     networks:
@@ -188,11 +222,17 @@ services:
       context: ./frontend
       args:
         # Embutidos no bundle em build-time — mudar domínio exige rebuild.
-        NEXT_PUBLIC_API_URL: https://${DOMINIO_API}
-        NEXT_PUBLIC_WS_URL: https://${DOMINIO_API}
-        NEXT_PUBLIC_EVOLUTION_INSTANCE: ${NEXT_PUBLIC_EVOLUTION_INSTANCE}
+        NEXT_PUBLIC_API_URL: https://${DOMINIO_API:?defina DOMINIO_API no .env}
+        NEXT_PUBLIC_WS_URL: https://${DOMINIO_API:?defina DOMINIO_API no .env}
+        NEXT_PUBLIC_EVOLUTION_INSTANCE: ${NEXT_PUBLIC_EVOLUTION_INSTANCE:?defina NEXT_PUBLIC_EVOLUTION_INSTANCE no .env}
     restart: unless-stopped
     logging: *logging
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     networks:
       - atendimento-network
 
@@ -207,9 +247,15 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      DOMINIO_PAINEL: ${DOMINIO_PAINEL}
-      DOMINIO_API: ${DOMINIO_API}
-      ACME_EMAIL: ${ACME_EMAIL}
+      DOMINIO_PAINEL: ${DOMINIO_PAINEL:?defina DOMINIO_PAINEL no .env}
+      DOMINIO_API: ${DOMINIO_API:?defina DOMINIO_API no .env}
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL no .env}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       # Certificados do Let's Encrypt — perder isso força reemissão (tem
@@ -232,5 +278,11 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/atendimento_db
+      # Seed do admin inicial (P0-3): sem valor padrao no codigo. O
+      # scripts/install.sh gera ADMIN_PASSWORD aleatoria e exibe uma vez.
+      # Sem trava :? de proposito: nao pode travar o "up" de quem ja
+      # instalou — quem deve falhar sem elas e o seed.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     networks:
       - atendimento-network

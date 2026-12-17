@@ -11,10 +11,11 @@ export class AuthService {
   ) {}
 
   async login(email: string, senha: string) {
-    const user = await this.usersService.findByEmail(email);
+    // incluirSenha: único lugar que precisa do hash (comparar no login).
+    const user = await this.usersService.findByEmail(email, true);
 
     // Mensagem genérica de propósito: não revelar se o email existe ou não
-    if (!user || !user.ativo) {
+    if (!user || !user.ativo || !user.senha_hash) {
       throw new UnauthorizedException('Credenciais inválidas.');
     }
 

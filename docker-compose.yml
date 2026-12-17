@@ -1,3 +1,10 @@
+# DEV (maquina local). P0-6: TODAS as portas publicadas estao presas em
+# 127.0.0.1 — se este arquivo for usado numa VPS/rede publica por engano,
+# Postgres/Redis/Evolution/n8n/pgAdmin NAO ficam na internet (o Docker fura o
+# ufw em porta publicada sem 127.0.0.1). Excecao consciente: o ngrok expoe o
+# backend via tunel dele (e o objetivo do servico).
+# Producao e o docker-compose.prod.yml — nao usar este arquivo na VPS.
+
 version: "3.9"
 
 networks:
@@ -28,7 +35,7 @@ services:
     ports:
       # 5433 no host — a porta 5432 já está ocupada por um PostgreSQL nativo
       # do Windows (serviço "postgresql-x64-13") nesta máquina.
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init_db.sh:/docker-entrypoint-initdb.d/init_db.sh
@@ -47,14 +54,21 @@ services:
     image: redis:7-alpine
     container_name: redis
     restart: unless-stopped
+    # Senha mesmo no dev (P0-6): default conhecido SO pra maquina local, com a
+    # porta presa em 127.0.0.1. Pra trocar: REDIS_PASSWORD no .env — e a mesma
+    # senha vai na credencial Redis do n8n (host redis, 6379, banco 0) e na
+    # CACHE_REDIS_URI da Evolution abaixo (automatico).
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:-mare-dev-redis}", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-mare-dev-redis}
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
       - atendimento-network
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -72,7 +86,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8089:8080"
+      - "127.0.0.1:8089:8080"
     environment:
       # Autenticação
       AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
@@ -101,7 +115,7 @@ services:
 
       # Cache (Redis)
       CACHE_REDIS_ENABLED: "true"
-      CACHE_REDIS_URI: redis://redis:6379/1
+      CACHE_REDIS_URI: redis://:${REDIS_PASSWORD:-mare-dev-redis}@redis:6379/1
       CACHE_REDIS_PREFIX_KEY: evolution_api
       CACHE_REDIS_SAVE_INSTANCES: "false"
       CACHE_LOCAL_ENABLED: "false"
@@ -130,7 +144,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
@@ -150,6 +164,10 @@ services:
       N8N_PROTOCOL: http
       WEBHOOK_URL: http://localhost:5678/
       GENERIC_TIMEZONE: America/Sao_Paulo
+      # Chave das credenciais dos workflows. Default de DEV (conhecido, so
+      # local) pra nao perder as credenciais se o volume for recriado; em
+      # producao ela e obrigatoria e unica por cliente (ver compose prod).
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-mare-dev-n8n-encryption-key-nao-usar-em-producao}
     volumes:
       - n8n_data:/home/node/.n8n
     networks:
@@ -165,7 +183,7 @@ services:
     depends_on:
       - postgres
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
@@ -203,11 +221,14 @@ services:
       # local (mesmo pressuposto do timestamptz, ver CLAUDE.md). Mesmo valor
       # do GENERIC_TIMEZONE do n8n acima.
       TZ: America/Sao_Paulo
+      # Seed do admin inicial (sem senha padrao no codigo)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
     ports:
       # Publicado no host pra: (1) o frontend/browser acessar via localhost:3000,
       # (2) o n8n continuar chamando host.docker.internal:3000 sem nenhuma
       # mudança no workflow.
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       # MediaStorageService grava em ./uploads/mensagens relativo ao cwd do
       # processo — bind mount preserva os arquivos entre rebuilds do container.
@@ -231,7 +252,7 @@ services:
     environment:
       NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN}
     ports:
-      - "4040:4040"
+      - "127.0.0.1:4040:4040"
     networks:
       - atendimento-network
 
@@ -249,6 +270,6 @@ services:
     container_name: frontend
     restart: unless-stopped
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     networks:
       - atendimento-network
