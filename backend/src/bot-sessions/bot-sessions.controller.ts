@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { BotSessionsService } from './bot-sessions.service';
 import { RegistrarMensagemBotDto } from './dto/registrar-mensagem-bot.dto';
 import { RegistrarMidiaBotDto } from './dto/registrar-midia-bot.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { N8nOrJwtAuthGuard } from '../auth/guards/n8n-or-jwt-auth.guard';
+import { parsePagina } from '../common/paginacao';
 
 // Leitura e descarte são só do painel (autenticado); "mensagem-enviada" é
 // chamada pelo n8n sem token de atendente, protegida por N8nOrJwtAuthGuard
@@ -14,8 +15,14 @@ export class BotSessionsController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  listar() {
-    return this.botSessionsService.listar();
+  listar(
+    @Query('pagina') pagina?: string,
+    @Query('por_pagina') por_pagina?: string,
+  ) {
+    return this.botSessionsService.listar(
+      parsePagina(pagina),
+      parsePagina(por_pagina),
+    );
   }
 
   // "Ignorar": tira da lista sem abrir atendimento (ex: número errado,

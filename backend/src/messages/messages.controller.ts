@@ -5,6 +5,7 @@ import {
   Body,
   Param,
   Patch,
+  Query,
   Post,
   Req,
   Res,
@@ -17,6 +18,7 @@ import { EditMessageDto } from './dto/edit-message.dto';
 import { DeleteMessageDto } from './dto/delete-message.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { N8nOrJwtAuthGuard } from '../auth/guards/n8n-or-jwt-auth.guard';
+import { parsePagina } from '../common/paginacao';
 
 @Controller('conversations/:conversationId/messages')
 export class MessagesController {
@@ -27,8 +29,15 @@ export class MessagesController {
   findAll(
     @Param('conversationId') conversationId: string,
     @Req() req: any,
+    @Query('pagina') pagina?: string,
+    @Query('por_pagina') por_pagina?: string,
   ) {
-    return this.messagesService.findByConversation(conversationId, req.user);
+    return this.messagesService.findByConversation(
+      conversationId,
+      req.user,
+      parsePagina(pagina),
+      parsePagina(por_pagina),
+    );
   }
 
   // Só o painel autenticado busca mídia de volta — o n8n só empurra mídia

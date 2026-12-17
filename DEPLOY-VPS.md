@@ -173,3 +173,12 @@ Todos os serviços têm healthcheck no compose (`docker compose -f docker-compos
 - [ ] Monitoramento externo configurado e alerta testado
 - [ ] `scripts/backup.sh` rodou e o arquivo apareceu no storage remoto
 - [ ] `.env` guardado fora da VPS (com a `N8N_ENCRYPTION_KEY`)
+
+## 9. Atualizar o n8n (versão pinada)
+
+A imagem do n8n é **fixa** nos composes (`docker.n8n.io/n8nio/n8n:${N8N_VERSION:-3.6.6}`) — nunca volte pra `:latest`: cada pull viraria um upgrade não testado, e a migração de banco do n8n é **só pra frente** (voltar a tag não desfaz; rollback de verdade é restaurar o backup).
+
+- **3.6.6** é a estável de 17/12/2026 e já inclui as correções dos advisories de segurança de 10/12/2026 (corrigidos em 3.5.6/3.6.1; na linha 2.x, em 2.50.9). Instalação nova já nasce nela.
+- **Instalação existente: confira a versão atual ANTES de qualquer pull** — `docker compose -f docker-compose.prod.yml exec n8n n8n --version`. Se estiver na **2.x**, defina `N8N_VERSION=2.50.15` no `.env` antes de atualizar (última 2.x com as correções) e planeje a ida pra 3.x depois: um major por vez, rodando **Settings > Migration Report** ainda na 2.x, ensaiando num clone restaurado do backup e conferindo se os workflows importam/ativam sem erro (a 3.0 removeu nós antigos — Function, Cron, Interval, entre outros — e workflow com nó removido não ativa). Se estiver na **1.x**, o caminho é 1.123.x → 2.50.15 → 3.x, nunca direto.
+- Pra atualizar de propósito: backup completo primeiro (`scripts/backup.sh`, incluindo volume `n8n_data` e a `N8N_ENCRYPTION_KEY` do `.env` guardado fora da VPS), trocar `N8N_VERSION` no `.env`, `docker compose -f docker-compose.prod.yml pull n8n && docker compose -f docker-compose.prod.yml up -d n8n`, e testar o fluxo ponta a ponta (menu, roteamento, mídia) antes de considerar pronto.
+- `N8N_BASIC_AUTH_*` não protege mais nada: foi removido no n8n 1.0 e as variáveis são ignoradas silenciosamente. A proteção real do editor é a conta owner criada na UI no primeiro acesso (ative 2FA) + o editor só acessível por túnel SSH.

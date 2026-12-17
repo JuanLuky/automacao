@@ -13,8 +13,10 @@ export class QuickRepliesService {
   ) {}
 
   findAll(): Promise<QuickReply[]> {
+    // Catálogo pequeno: array como sempre, com teto de segurança.
     return this.quickRepliesRepository.find({
       order: { ordem: 'ASC', criado_em: 'ASC' },
+      take: 500,
     });
   }
 

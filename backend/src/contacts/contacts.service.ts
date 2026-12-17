@@ -4,6 +4,11 @@ import { Repository } from 'typeorm';
 import { Contact } from './entities/contact.entity';
 import { CreateContactDto } from './dto/create-contact.dto';
 import { UpdateContactDto } from './dto/update-contact.dto';
+import {
+  Paginado,
+  montarPaginado,
+  normalizarPaginacao,
+} from '../common/paginacao';
 
 @Injectable()
 export class ContactsService {
@@ -12,8 +17,17 @@ export class ContactsService {
     private readonly contactsRepository: Repository<Contact>,
   ) {}
 
-  findAll(): Promise<Contact[]> {
-    return this.contactsRepository.find({ order: { nome: 'ASC' } });
+  async findAll(
+    pagina?: number,
+    porPagina?: number,
+  ): Promise<Paginado<Contact>> {
+    const pag = normalizarPaginacao(pagina, porPagina);
+    const [dados, total] = await this.contactsRepository.findAndCount({
+      order: { nome: 'ASC', id: 'ASC' },
+      skip: pag.skip,
+      take: pag.take,
+    });
+    return montarPaginado(dados, total, pag.pagina, pag.por_pagina);
   }
 
   private async garantirTelefoneDisponivel(

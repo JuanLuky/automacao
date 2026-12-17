@@ -13,16 +13,22 @@ export class DepartmentsService {
   ) {}
 
   // Lista pública (n8n e selects do frontend) — só setores ativos.
+  // Catálogo pequeno por natureza: mantém o formato array (contrato do
+  // n8n), mas com teto de segurança de 500.
   findAll(): Promise<Department[]> {
     return this.departmentsRepository.find({
       where: { ativo: true },
       order: { nome: 'ASC' },
+      take: 500,
     });
   }
 
   // Tela de administração precisa ver também os inativos, pra poder reativar.
   findAllIncludingInativos(): Promise<Department[]> {
-    return this.departmentsRepository.find({ order: { nome: 'ASC' } });
+    return this.departmentsRepository.find({
+      order: { nome: 'ASC' },
+      take: 500,
+    });
   }
 
   findByCodigo(codigo: string): Promise<Department | null> {

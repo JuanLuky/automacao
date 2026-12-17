@@ -19,6 +19,11 @@ import {
   UsuarioAutenticado,
   garantirAcessoConversa,
 } from "../auth/usuario-autenticado";
+import {
+  Paginado,
+  montarPaginado,
+  normalizarPaginacao,
+} from "../common/paginacao";
 
 const LEGENDA_PADRAO_POR_TIPO: Record<string, string> = {
   [MessageTipo.IMAGEM]: "[imagem]",
@@ -149,20 +154,37 @@ export class MessagesService {
     return conversa;
   }
 
+  // Histórico paginado da mais recente pra mais antiga: pagina=1 traz as
+  // últimas `por_pagina` mensagens (padrão 50, teto 100), pagina=2 as
+  // anteriores, e assim por diante — o painel abre na página 1 e o botão
+  // "carregar anteriores" busca as próximas. Dentro da página a ordem é
+  // cronológica (ASC), pronta pra exibir. Antes devolvia o histórico
+  // inteiro numa chamada (auditoria 17/12/2026, P1-4).
   async findByConversation(
     conversationId: string,
     usuario: UsuarioAutenticado,
-  ): Promise<MessageSemSenha[]> {
+    pagina?: number,
+    porPagina?: number,
+  ): Promise<Paginado<MessageSemSenha>> {
     await this.buscarConversaDoUsuario(conversationId, usuario);
-    const mensagens = await this.messagesRepository.find({
+    const pag = normalizarPaginacao(pagina, porPagina);
+    const [mensagens, total] = await this.messagesRepository.findAndCount({
       where: { conversation_id: conversationId },
-      order: { criado_em: "ASC" },
+      // id como desempate: mensagens no mesmo instante (criado_em igual)
+      // precisam de ordem estável entre páginas, senão uma pode repetir
+      // ou sumir na virada de página.
+      order: { criado_em: "DESC", id: "DESC" },
       relations: ["atendente", "atendente.departamento"],
+      skip: pag.skip,
+      take: pag.take,
     });
-    return mensagens.map((mensagem) => ({
-      ...mensagem,
-      atendente: semSenha(mensagem.atendente),
-    }));
+    const dados = mensagens
+      .reverse()
+      .map((mensagem) => ({
+        ...mensagem,
+        atendente: semSenha(mensagem.atendente),
+      }));
+    return montarPaginado(dados, total, pag.pagina, pag.por_pagina);
   }
 
   async getMedia(

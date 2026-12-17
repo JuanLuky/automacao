@@ -26,6 +26,7 @@ export class TagsService {
       .addSelect('COUNT(ct.id)', 'total_clientes')
       .groupBy('tag.id')
       .orderBy('tag.nome', 'ASC')
+      .limit(500)
       .getRawAndEntities();
 
     // COUNT no Postgres volta como bigint, que o driver entrega em string —

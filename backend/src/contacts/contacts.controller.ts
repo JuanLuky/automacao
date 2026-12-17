@@ -16,6 +16,7 @@ import { UpdateContactDto } from './dto/update-contact.dto';
 import { ImportContactsDto } from './dto/import-contacts.dto';
 import { EvolutionService } from '../integrations/evolution/evolution.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { parsePagina } from '../common/paginacao';
 
 // Aberto a todos os atendentes autenticados (não admin-only) — pedido
 // explícito do usuário ("aba que apareça para todos usuários"), mesmo
@@ -41,8 +42,14 @@ export class ContactsController {
   }
 
   @Get()
-  findAll() {
-    return this.contactsService.findAll();
+  findAll(
+    @Query('pagina') pagina?: string,
+    @Query('por_pagina') por_pagina?: string,
+  ) {
+    return this.contactsService.findAll(
+      parsePagina(pagina),
+      parsePagina(por_pagina),
+    );
   }
 
   @Post()

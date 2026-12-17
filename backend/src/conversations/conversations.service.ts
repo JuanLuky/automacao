@@ -26,6 +26,10 @@ import {
   podeAcessarConversa,
   temVisaoTotal,
 } from '../auth/usuario-autenticado';
+import {
+  montarPaginado,
+  normalizarPaginacao,
+} from '../common/paginacao';
 
 function inicioDoDiaLocal(dataIso: string): Date {
   const [ano, mes, dia] = dataIso.split('-').map(Number);
@@ -84,11 +88,11 @@ export class ConversationsService {
     private readonly botSessionsService: BotSessionsService,
   ) {}
 
-  // Sem "pagina"/"por_pagina" devolve o array completo (comportamento
-  // original, usado pelo dashboard e por getConversation no frontend, que
-  // dependem da lista inteira). Com os dois presentes, devolve paginado —
-  // usado pelas abas da fila, que só herdam o pequeno risco de paginação
-  // client-side ficar pesada quando "finalizadas" acumular muitos registros.
+  // Sempre paginado (envelope { dados, total, pagina, por_pagina,
+  // total_paginas }), padrão pagina=1/por_pagina=50 e teto de 100 por
+  // página — antes, sem pagina/por_pagina devolvia a tabela inteira
+  // (auditoria 17/12/2026, P1-4). Quem precisa da lista completa (ex.:
+  // contagens do dashboard) percorre as páginas no frontend.
   findAll(
     usuario: UsuarioAutenticado,
     filtros: {
@@ -226,27 +230,27 @@ export class ConversationsService {
       });
     }
 
-    if (!filtros.pagina || !filtros.por_pagina) {
-      return qb.getMany().then((dados) => this.anexarUltimaMensagem(dados));
-    }
-
-    const pagina = Math.max(1, filtros.pagina);
-    const porPagina = Math.max(1, filtros.por_pagina);
+    const { pagina, por_pagina, skip, take } = normalizarPaginacao(
+      filtros.pagina,
+      filtros.por_pagina,
+    );
 
     return qb
-      .skip((pagina - 1) * porPagina)
-      .take(porPagina)
+      .skip(skip)
+      .take(take)
       .getManyAndCount()
-      .then(async ([dados, total]) => ({
-        dados: await this.anexarUltimaMensagem(dados),
-        total,
-        pagina,
-        por_pagina: porPagina,
-      }));
+      .then(async ([dados, total]) =>
+        montarPaginado(
+          await this.anexarUltimaMensagem(dados),
+          total,
+          pagina,
+          por_pagina,
+        ),
+      );
   }
 
   // Uma query só pra todas as conversas da página, em vez de uma por linha
-  // (a fila mostra 5 por página, mas o dashboard chama sem paginar).
+  // (a fila mostra 5 por página; o dashboard percorre páginas de 100).
   // DISTINCT ON é específico do Postgres e resolve "a última linha de cada
   // grupo" sem subquery correlacionada nem window function.
   private async anexarUltimaMensagem(

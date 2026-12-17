@@ -100,6 +100,16 @@ export interface ConversationsPaginado {
   total: number;
   pagina: number;
   por_pagina: number;
+  total_paginas: number;
+}
+
+/** Envelope padrão das listagens paginadas da API. */
+export interface Paginado<T> {
+  dados: T[];
+  total: number;
+  pagina: number;
+  por_pagina: number;
+  total_paginas: number;
 }
 
 /** Retorno de GET /conversations/metrics — ver ConversationsService.metricas. */
