@@ -157,6 +157,14 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
   );
   const [tagsCliente, setTagsCliente] = useState<Tag[]>([]);
   const [mensagens, setMensagens] = useState<Message[]>([]);
+  // Paginação do histórico: página 1 = mensagens mais recentes; o botão
+  // "carregar anteriores" busca as páginas seguintes e prepende.
+  const [paginaMensagens, setPaginaMensagens] = useState(1);
+  const [temMensagensAntigas, setTemMensagensAntigas] = useState(false);
+  const [carregandoAntigas, setCarregandoAntigas] = useState(false);
+  // Ao prependar mensagens antigas, o efeito de scroll não pode pular
+  // pro fim da conversa.
+  const ignorarScrollRef = useRef(false);
   const [erro, setErro] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -216,10 +224,12 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
     try {
       const [conversaData, mensagensData] = await Promise.all([
         getConversation(id),
-        getMessages(id),
+        getMessages(id, 1),
       ]);
       setConversa(conversaData);
-      setMensagens(mensagensData);
+      setMensagens(mensagensData.dados);
+      setPaginaMensagens(1);
+      setTemMensagensAntigas(mensagensData.total_paginas > 1);
     } catch (error) {
       setErro(normalizeError(error).message);
     }
@@ -246,11 +256,35 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
   }, [conversa?.telefone, conversa?.tipo]);
 
   useEffect(() => {
+    if (ignorarScrollRef.current) {
+      ignorarScrollRef.current = false;
+      return;
+    }
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
       behavior: "smooth",
     });
   }, [mensagens.length]);
+
+  const carregarMensagensAntigas = useCallback(async () => {
+    if (carregandoAntigas || !temMensagensAntigas) return;
+    setCarregandoAntigas(true);
+    try {
+      const proxima = paginaMensagens + 1;
+      const { dados, total_paginas } = await getMessages(id, proxima);
+      ignorarScrollRef.current = true;
+      setMensagens((atuais) => {
+        const ids = new Set(atuais.map((m) => m.id));
+        return [...dados.filter((m) => !ids.has(m.id)), ...atuais];
+      });
+      setPaginaMensagens(proxima);
+      setTemMensagensAntigas(proxima < total_paginas);
+    } catch (error) {
+      setErro(normalizeError(error).message);
+    } finally {
+      setCarregandoAntigas(false);
+    }
+  }, [id, paginaMensagens, temMensagensAntigas, carregandoAntigas]);
 
   // Busca a foto de cada participante do grupo que ainda não foi buscado
   // nesta tela (novo telefone aparecendo numa mensagem, ex: mais alguém
@@ -778,6 +812,21 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           <p className="py-8 text-center text-[0.875rem] text-muted">
             Nenhuma mensagem ainda.
           </p>
+        )}
+
+        {temMensagensAntigas && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={carregarMensagensAntigas}
+              disabled={carregandoAntigas}
+              className="rounded-full border border-app bg-surface px-4 py-1.5 text-[0.8125rem] font-medium text-primary transition hover:bg-sunken disabled:opacity-50"
+            >
+              {carregandoAntigas
+                ? "Carregando..."
+                : "Carregar mensagens anteriores"}
+            </button>
+          </div>
         )}
 
         {mensagens.map((m) => {

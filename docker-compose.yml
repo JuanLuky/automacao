@@ -137,7 +137,14 @@ services:
   # n8n — orquestração de mensageria (menu, roteamento)
   # ─────────────────────────────────────────────
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest
+    # Versão FIXA (auditoria 17/12/2026, P1-10): :latest fazia cada pull/
+    # VPS nova subir uma versão não testada, com migração de banco
+    # irreversível. 3.6.6 é a estável de 17/12/2026 e inclui as correções
+    # dos advisories de 10/12/2026 (corrigidos em 3.5.6/3.6.1; na linha
+    # 2.x, em 2.50.9). Instalação que ainda está na 2.x NÃO deve pular
+    # direto pra 3.x: defina N8N_VERSION=2.50.15 no .env antes do pull e
+    # planeje a migração (ver DEPLOY-VPS.md, "Atualizar o n8n").
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-3.6.6}
     container_name: n8n
     restart: unless-stopped
     depends_on:

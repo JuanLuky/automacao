@@ -5,6 +5,11 @@ import * as bcrypt from 'bcrypt';
 import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import {
+  Paginado,
+  montarPaginado,
+  normalizarPaginacao,
+} from '../common/paginacao';
 
 const SALT_ROUNDS = 10;
 
@@ -49,12 +54,22 @@ export class UsersService {
     return qb.getOne();
   }
 
-  async findAll(): Promise<Omit<User, 'senha_hash'>[]> {
-    const users = await this.usersRepository.find({
+  async findAll(
+    pagina?: number,
+    porPagina?: number,
+  ): Promise<Paginado<Omit<User, 'senha_hash'>>> {
+    const pag = normalizarPaginacao(pagina, porPagina);
+    const [users, total] = await this.usersRepository.findAndCount({
       where: { excluido_em: IsNull() },
       relations: ['departamento'],
+      order: { nome: 'ASC', id: 'ASC' },
+      skip: pag.skip,
+      take: pag.take,
     });
-    return users.map(({ senha_hash: _senha_hash, ...semSenha }) => semSenha);
+    const dados = users.map(
+      ({ senha_hash: _senha_hash, ...semSenha }) => semSenha,
+    );
+    return montarPaginado(dados, total, pag.pagina, pag.por_pagina);
   }
 
   private async findOneAtivo(id: string): Promise<User> {

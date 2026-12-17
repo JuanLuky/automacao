@@ -6,6 +6,11 @@ import { BotSession } from './entities/bot-session.entity';
 import { EventsGateway } from '../websocket/events.gateway';
 import { MediaStorageService } from '../messages/media-storage.service';
 import { MessageTipo } from '../messages/entities/message.entity';
+import {
+  Paginado,
+  montarPaginado,
+  normalizarPaginacao,
+} from '../common/paginacao';
 
 export interface BotSessionMensagem {
   texto: string;
@@ -165,8 +170,17 @@ export class BotSessionsService {
     this.eventsGateway.emitBotSessionAtualizada();
   }
 
-  listar(): Promise<BotSession[]> {
-    return this.repo.find({ order: { atualizado_em: 'DESC' } });
+  async listar(
+    pagina?: number,
+    porPagina?: number,
+  ): Promise<Paginado<BotSession>> {
+    const pag = normalizarPaginacao(pagina, porPagina);
+    const [dados, total] = await this.repo.findAndCount({
+      order: { atualizado_em: 'DESC', telefone: 'ASC' },
+      skip: pag.skip,
+      take: pag.take,
+    });
+    return montarPaginado(dados, total, pag.pagina, pag.por_pagina);
   }
 
   // Chamado quando a conversa nasce — pela escolha do setor (n8n) ou por

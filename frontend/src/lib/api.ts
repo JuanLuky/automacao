@@ -22,6 +22,7 @@ import type {
   LoginPayload,
   LoginResponse,
   Message,
+  Paginado,
   QuickReply,
   RoleLabels,
   SendMessagePayload,
@@ -238,6 +239,28 @@ export async function reactivateDepartment(id: string): Promise<Department> {
   return data;
 }
 
+/**
+ * Percorre todas as páginas de uma listagem paginada (100 por chamada,
+ * teto do backend) e devolve a lista completa — pras telas que ainda
+ * trabalham com a lista inteira em memória (contagens do dashboard,
+ * busca local de contatos). Cada chamada continua limitada; o teto de
+ * 50 páginas (5.000 itens) é trava de segurança contra loop infinito.
+ */
+async function buscarTodasPaginas<T>(
+  url: string,
+  params: Record<string, unknown> = {},
+): Promise<T[]> {
+  const itens: T[] = [];
+  for (let pagina = 1; pagina <= 50; pagina++) {
+    const { data } = await api.get<Paginado<T>>(url, {
+      params: { ...params, pagina, por_pagina: 100 },
+    });
+    itens.push(...data.dados);
+    if (pagina >= data.total_paginas) break;
+  }
+  return itens;
+}
+
 export async function getConversations(filtros: {
   status?: ConversationStatus;
   departamento_id?: string;
@@ -247,10 +270,7 @@ export async function getConversations(filtros: {
   tipo?: ConversationTipo;
   tag_id?: string;
 }): Promise<Conversation[]> {
-  const { data } = await api.get<Conversation[]>("/conversations", {
-    params: filtros,
-  });
-  return data;
+  return buscarTodasPaginas<Conversation>("/conversations", filtros);
 }
 
 /** Igual a getConversations, mas paginado — usado pelas abas da fila e por /grupos. */
@@ -343,8 +363,7 @@ export async function startConversation(
 
 /** Quem está parado no menu do bot, sem ter escolhido setor ainda. */
 export async function getBotSessions(): Promise<BotSession[]> {
-  const { data } = await api.get<BotSession[]>("/bot-sessions");
-  return data;
+  return buscarTodasPaginas<BotSession>("/bot-sessions");
 }
 
 /** Tira da lista do bot sem abrir atendimento (número errado, spam). */
@@ -378,9 +397,19 @@ export async function reopenConversation(id: string): Promise<Conversation> {
   return data;
 }
 
-export async function getMessages(conversationId: string): Promise<Message[]> {
-  const { data } = await api.get<Message[]>(
+/**
+ * Histórico paginado: pagina=1 são as mensagens mais recentes (50 por
+ * padrão), páginas seguintes são as anteriores. `dados` vem em ordem
+ * cronológica dentro da página.
+ */
+export async function getMessages(
+  conversationId: string,
+  pagina = 1,
+  porPagina = 50,
+): Promise<Paginado<Message>> {
+  const { data } = await api.get<Paginado<Message>>(
     `/conversations/${conversationId}/messages`,
+    { params: { pagina, por_pagina: porPagina } },
   );
   return data;
 }
@@ -435,8 +464,7 @@ export async function getMediaObjectUrl(
 }
 
 export async function getUsers(): Promise<User[]> {
-  const { data } = await api.get<User[]>("/users");
-  return data;
+  return buscarTodasPaginas<User>("/users");
 }
 
 export async function createUser(payload: CreateUserPayload): Promise<User> {
@@ -523,8 +551,7 @@ export async function getWhatsappContacts(
 }
 
 export async function getContacts(): Promise<Contact[]> {
-  const { data } = await api.get<Contact[]>("/contacts");
-  return data;
+  return buscarTodasPaginas<Contact>("/contacts");
 }
 
 export async function createContact(

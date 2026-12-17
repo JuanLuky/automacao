@@ -16,11 +16,13 @@ export class ClientTagsController {
   // linha visível na fila.
   @Get()
   porTelefones(@Query('telefones') telefones?: string) {
+    // Teto de 200 telefones por chamada (a fila pede só os visíveis).
     const lista = telefones
       ? telefones
           .split(',')
           .map((t) => t.trim())
           .filter(Boolean)
+          .slice(0, 200)
       : [];
     return this.clientTagsService.porTelefones(lista);
   }

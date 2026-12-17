@@ -32,10 +32,15 @@ export class StatusService {
     return ultimo ?? STATUS_PADRAO;
   }
 
+  // Endpoint público: limite é clampado entre 1 e 100 (antes, ?limite=
+  // enorme/negativo/NaN ia direto pro banco).
   historico(limite = 30): Promise<StatusUpdate[]> {
+    const take = Number.isFinite(limite)
+      ? Math.min(100, Math.max(1, Math.floor(limite)))
+      : 30;
     return this.statusRepository.find({
       order: { criado_em: 'DESC' },
-      take: limite,
+      take,
     });
   }
 }
