@@ -66,6 +66,7 @@ backend/src/
 ├── quick-replies/                    # respostas rápidas do chat (CRUD, hard delete)
 ├── tags/                              # Tag (catálogo, admin) + ClientTag (vínculo por telefone, qualquer atendente)
 ├── bot-sessions/                       # quem está preso no menu do WhatsApp, antes de virar atendimento
+├── atendimento-config/                  # modo de recepção no WhatsApp (menu de setores | atendimento único) + textos (singleton)
 └── database/                            # data-source.ts (TypeORM CLI) e seed.ts (dados padrão)
 ```
 
@@ -85,7 +86,7 @@ Padrões em uso, e por quê (não adicionar padrões novos sem necessidade real 
 - **`User`/`Message.atendente` nunca vazam `senha_hash`** — qualquer método que devolva `User` (direto ou via relação carregada) precisa desestruturar/omitir o campo antes de sair na resposta HTTP ou no payload de socket. Padrão já aplicado em `UsersService` (`Omit<User,'senha_hash'>`) e `MessagesService` (`semSenha()` local). Manter em qualquer serviço novo.
 - **Usuário — soft-delete em dois níveis**: `ativo` (inativar/reativar, reversível — férias/afastamento) e `excluido_em` (excluir, sem desfazer pela UI — desligamento). `findAll` filtra `excluido_em IS NULL`; a linha nunca é apagada de verdade (FK de `messages`/`conversations`).
 - **Guard de `role: admin`**: `RolesGuard` + `@Roles(...)` (padrão `Reflector` do NestJS, lê `req.user.role` do JWT) protege rotas admin-only (`/users`, escrita de `/departments`, escrita de `/tags`, etc.). Reaproveitar esse guard em qualquer rota nova admin-only, não duplicar a checagem.
-- **Rotas chamadas pelo n8n sem login de atendente**: `GET /conversations/by-phone/:telefone`, `POST /conversations`, `POST /conversations/:id/messages`, `GET /departments`, `GET /business-hours`, `POST /bot-sessions/:telefone/mensagem-enviada`, `PATCH`/`DELETE /messages/evolution/:id` — protegidas por `N8nOrJwtAuthGuard` (`backend/src/auth/guards/n8n-or-jwt-auth.guard.ts`), que aceita **ou** um JWT do painel **ou** o header `x-n8n-api-key` batendo com `N8N_API_KEY` (comparação com `timingSafeEqual`). `GET /status/*` continua público de verdade (página de status pública, sem relação com o n8n). Antes disso (até 2026-09-04) essas rotas eram públicas sem nenhuma credencial — reforçado a pedido do usuário como pré-requisito pra vender o sistema.
+- **Rotas chamadas pelo n8n sem login de atendente**: `GET /conversations/by-phone/:telefone`, `POST /conversations`, `POST /conversations/:id/messages`, `GET /departments`, `GET /business-hours`, `POST /atendimento-config/avaliar-entrada`, `POST /bot-sessions/:telefone/mensagem-enviada`, `PATCH`/`DELETE /messages/evolution/:id` — protegidas por `N8nOrJwtAuthGuard` (`backend/src/auth/guards/n8n-or-jwt-auth.guard.ts`), que aceita **ou** um JWT do painel **ou** o header `x-n8n-api-key` batendo com `N8N_API_KEY` (comparação com `timingSafeEqual`). `GET /status/*` continua público de verdade (página de status pública, sem relação com o n8n). Antes disso (até 2026-09-04) essas rotas eram públicas sem nenhuma credencial — reforçado a pedido do usuário como pré-requisito pra vender o sistema.
 - **Migrations**: schema 100% controlado por migrations do TypeORM (`backend/src/database/migrations/`), `synchronize: false` fixo em `app.module.ts`. `npm run migration:generate -- src/database/migrations/NomeDaMudanca` / `migration:run` / `migration:revert`, via `backend/src/database/data-source.ts` (CLI apenas, lê `DATABASE_URL` do `.env`). **Toda entidade nova precisa entrar em `data-source.ts` (array `entities`) além de `app.module.ts`** — já esqueceu uma vez e quebrou `npm run seed` (ver `PROGRESSO.md`). Revisar sempre o SQL gerado antes de rodar `migration:run`. Setup num ambiente novo: `migration:run` (cria as tabelas) → `npm run seed` (departamentos + `admin@empresa.com`/`admin123`, trocar a senha).
 
 ## n8n — fluxo atual
@@ -103,9 +104,10 @@ Webhook (path: whatsapp)
             é fromMe? → para
             dentro do horário de funcionamento?
                  não → manda mensagem de "fora do horário", não cria conversa
-                 sim → GET /departments → texto escolhe um setor válido (numeração = ordem alfabética)?
-                      sim → cria Conversation, confirma no WhatsApp
-                      não → manda o menu de departamentos (montado dinamicamente)
+                 sim → POST /atendimento-config/avaliar-entrada (backend decide)
+                      acao = criar_conversa → cria Conversation, manda a mensagem devolvida
+                           (modo "unico": boas-vindas, sem menu; modo "setores": confirmação do setor)
+                      acao = enviar_menu → manda o menu devolvido (setores ativos em ordem alfabética)
 ```
 
 Pontos de atenção:
@@ -117,7 +119,7 @@ Pontos de atenção:
 - **Dedup de mensagem própria** (`evolution_message_id`) evita duplicar o eco de mensagens mandadas pelo painel quando o webhook processa `fromMe: true` (necessário pra capturar mensagens mandadas direto do celular).
 - **Mídia enviada antes da escolha do setor** (ramo "sem conversa ativa") passa por um ramo próprio — `É Mídia Sem Conversa?` → `Buscar Mídia (Bot)` → `Montar Mídia do Bot` → `POST /bot-sessions/:telefone/midia-recebida` — espelhando o ramo já existente pra conversa já criada (`É Mensagem de Mídia?` → `Buscar Mídia` → `Montar Mensagem de Mídia`). Sem isso, imagem/PDF/áudio mandado antes de escolher o setor nunca era salvo em lugar nenhum (nem arquivo, nem menção no histórico) — perda permanente, não um filtro de exibição. `BotSessionsService.registrarMidia` grava o arquivo (mesmo `MediaStorageService` das mensagens normais) e some do histórico do bot pra virar `Message` de verdade assim que a conversa nasce (`ConversationsService.inserirHistoricoBot`).
 - Credenciais (Redis, SMTP) **não vêm no JSON exportado** — reconfigurar na UI do n8n depois de qualquer reimport.
-- Regra de negócio (horário de funcionamento, escolha de setor) sempre no backend — o n8n só consulta endpoint e ramifica em IFs.
+- Regra de negócio (horário de funcionamento, escolha de setor, modo de atendimento e textos do menu/boas-vindas) sempre no backend — o n8n só consulta endpoint e ramifica em IFs.
 
 ## Frontend — estrutura e convenções
 

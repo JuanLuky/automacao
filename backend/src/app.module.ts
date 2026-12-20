@@ -14,6 +14,8 @@ import { BusinessHoursModule } from './business-hours/business-hours.module';
 import { ContactsModule } from './contacts/contacts.module';
 import { RoleLabelsModule } from './role-labels/role-labels.module';
 import { AutoMessagesModule } from './auto-messages/auto-messages.module';
+import { AtendimentoConfigModule } from './atendimento-config/atendimento-config.module';
+import { AtendimentoConfig } from './atendimento-config/entities/atendimento-config.entity';
 import { QuickRepliesModule } from './quick-replies/quick-replies.module';
 import { TagsModule } from './tags/tags.module';
 import { BotSessionsModule } from './bot-sessions/bot-sessions.module';
@@ -40,7 +42,7 @@ import { ClientTag } from './tags/entities/client-tag.entity';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.get<string>('DATABASE_URL'),
-        entities: [User, Department, Conversation, Message, StatusUpdate, BusinessHours, Contact, RoleLabels, AutoMessages, QuickReply, Tag, ClientTag, BotSession],
+        entities: [User, Department, Conversation, Message, StatusUpdate, BusinessHours, Contact, RoleLabels, AutoMessages, QuickReply, Tag, ClientTag, BotSession, AtendimentoConfig],
         // Schema controlado por migrations (npm run migration:run), não pelo runtime da app.
         // Ver src/database/migrations/ e src/database/data-source.ts.
         synchronize: false,
@@ -59,6 +61,7 @@ import { ClientTag } from './tags/entities/client-tag.entity';
     ContactsModule,
     RoleLabelsModule,
     AutoMessagesModule,
+    AtendimentoConfigModule,
     QuickRepliesModule,
     TagsModule,
     BotSessionsModule,

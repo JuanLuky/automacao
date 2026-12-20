@@ -2,6 +2,7 @@ import axios, { AxiosError } from "axios";
 import type {
   BotSession,
   ApiError,
+  AtendimentoConfig,
   AutoMessages,
   BusinessHours,
   ClientTagsMap,
@@ -33,6 +34,7 @@ import type {
   Tag,
   TagComUso,
   TransferPayload,
+  UpdateAtendimentoConfigPayload,
   UpdateAutoMessagesPayload,
   UpdateBusinessHoursPayload,
   UpdateContactPayload,
@@ -211,6 +213,19 @@ export async function getDepartments(): Promise<Department[]> {
 /** Inclui setores inativos — só pra tela de administração (/departamentos). */
 export async function getDepartmentsAdmin(): Promise<Department[]> {
   const { data } = await api.get<Department[]>("/departments/all");
+  return data;
+}
+
+/** Só admin — modo de recepção no WhatsApp (menu de setores ou atendimento único). */
+export async function getAtendimentoConfig(): Promise<AtendimentoConfig> {
+  const { data } = await api.get<AtendimentoConfig>("/atendimento-config");
+  return data;
+}
+
+export async function updateAtendimentoConfig(
+  payload: UpdateAtendimentoConfigPayload,
+): Promise<AtendimentoConfig> {
+  const { data } = await api.patch<AtendimentoConfig>("/atendimento-config", payload);
   return data;
 }
 

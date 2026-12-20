@@ -10,6 +10,8 @@ import { RoleLabels } from '../role-labels/entities/role-labels.entity';
 import { ROLE_LABELS_PADRAO } from '../role-labels/role-labels.service';
 import { AutoMessages } from '../auto-messages/entities/auto-messages.entity';
 import { AUTO_MESSAGES_PADRAO } from '../auto-messages/auto-messages.service';
+import { AtendimentoConfig } from '../atendimento-config/entities/atendimento-config.entity';
+import { ATENDIMENTO_CONFIG_PADRAO } from '../atendimento-config/atendimento-config.service';
 import { QuickReply } from '../quick-replies/entities/quick-reply.entity';
 
 dotenv.config();
@@ -72,6 +74,7 @@ async function seed() {
   const businessHoursRepo = AppDataSource.getRepository(BusinessHours);
   const roleLabelsRepo = AppDataSource.getRepository(RoleLabels);
   const autoMessagesRepo = AppDataSource.getRepository(AutoMessages);
+  const atendimentoConfigRepo = AppDataSource.getRepository(AtendimentoConfig);
   const quickRepliesRepo = AppDataSource.getRepository(QuickReply);
 
   for (const dep of DEPARTAMENTOS_PADRAO) {
@@ -152,6 +155,14 @@ async function seed() {
     console.log('Mensagens automáticas padrão criadas.');
   } else {
     console.log('Mensagens automáticas já configuradas, pulando.');
+  }
+
+  const atendimentoConfigExistente = await atendimentoConfigRepo.find({ take: 1 });
+  if (atendimentoConfigExistente.length === 0) {
+    await atendimentoConfigRepo.save(atendimentoConfigRepo.create(ATENDIMENTO_CONFIG_PADRAO));
+    console.log('Configuração de atendimento padrão (menu de setores) criada.');
+  } else {
+    console.log('Configuração de atendimento já existe, pulando.');
   }
 
   const quickRepliesExistentes = await quickRepliesRepo.find({ take: 1 });

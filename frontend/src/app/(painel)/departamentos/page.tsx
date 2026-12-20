@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Field } from "@/components/ui/Field";
+import { ModoAtendimentoCard } from "@/components/ModoAtendimentoCard";
 import { useAuth } from "@/hooks/useAuth";
 import {
   createDepartment,
@@ -162,7 +163,7 @@ export default function DepartamentosPage() {
   }
 
   const formAberto = criando || editando !== null;
-  const codigoAlterado = editando !== null && codigo.trim().toUpperCase() !== editando.codigo;
+  const departamentosAtivos = departamentos.filter((d) => d.ativo);
 
   return (
     <div>
@@ -181,6 +182,12 @@ export default function DepartamentosPage() {
           {formAberto ? "Cancelar" : "Novo setor"}
         </Button>
       </header>
+
+      {!isLoading && <ModoAtendimentoCard departamentosAtivos={departamentosAtivos} />}
+
+      <h2 className="mb-4 font-display text-[1.0625rem] font-semibold text-primary">
+        Setores cadastrados
+      </h2>
 
       {formAberto && (
         <form
@@ -207,13 +214,11 @@ export default function DepartamentosPage() {
             />
           </div>
 
-          {(codigoAlterado || criando) && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-waiting/35 bg-waiting/10 px-4 py-3">
-              <AlertCircle size={17} className="mt-px shrink-0 text-waiting" aria-hidden="true" />
-              <p className="text-[0.8125rem] leading-snug text-primary">
-                {criando
-                  ? "Um setor novo não aparece automaticamente no menu do WhatsApp — o fluxo do n8n só oferece as opções 1 a 5 hoje. É preciso editar o workflow pra incluir esse código no menu."
-                  : "Mudar o código pode quebrar o mapeamento do menu do WhatsApp no n8n, que associa cada opção (1-5) a um código fixo. Só altere se também for atualizar o workflow."}
+          {criando && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-app bg-sunken px-4 py-3">
+              <AlertCircle size={17} className="mt-px shrink-0 text-muted" aria-hidden="true" />
+              <p className="text-[0.8125rem] leading-snug text-secondary">
+                O setor novo entra sozinho no menu do WhatsApp, na ordem alfabética.
               </p>
             </div>
           )}

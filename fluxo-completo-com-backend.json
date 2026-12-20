@@ -490,17 +490,21 @@
 
     {
       "parameters": {
-        "method": "GET",
-        "url": "http://host.docker.internal:3000/departments",
+        "method": "POST",
+        "url": "http://host.docker.internal:3000/atendimento-config/avaliar-entrada",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
+            { "name": "Content-Type", "value": "application/json" },
             { "name": "x-n8n-api-key", "value": "COLOQUE_AQUI_A_N8N_API_KEY" }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"texto\": $('Combinar Fragmentos').item.json.texto, \"nome\": $('Combinar Fragmentos').item.json.nome } }}",
         "options": {}
       },
-      "name": "Buscar Departamentos",
+      "name": "Avaliar Entrada no Backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [3060, 480],
@@ -508,7 +512,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const original = $('Combinar Fragmentos').item.json;\n\n// GET /departments já vem ordenado por nome (ver DepartmentsService.findAll) —\n// a numeração do menu segue essa mesma ordem, dinamicamente, sem mapeamento fixo.\n// O node HTTP Request separa cada elemento do array retornado pela API\n// em um item diferente — por isso reconstruímos o array com .all()\n// em vez de usar $input.item.json (que seria só 1 departamento).\nconst departamentos = $('Buscar Departamentos').all().map((item) => item.json);\n\nconst numero = Number(original.texto);\nconst valido = Number.isInteger(numero) && numero >= 1 && numero <= departamentos.length;\nconst departamento = valido ? departamentos[numero - 1] : null;\n\nreturn [\n  {\n    json: {\n      telefone: original.telefone,\n      nome: original.nome,\n      instance: original.instance,\n      texto: original.texto,\n      departamentos,\n      opcaoValida: valido,\n      departamento_id: departamento ? departamento.id : null,\n      departamento_nome: departamento ? departamento.nome : null,\n    },\n  },\n];\n"
+        "jsCode": "const original = $('Combinar Fragmentos').item.json;\n\n// Quem decide é o backend (POST /atendimento-config/avaliar-entrada):\n// - modo \"Atendimento único\" (tela Setores do painel): sempre\n//   acao = \"criar_conversa\", com a mensagem de boas-vindas configurada;\n// - modo \"Menu de setores\": \"criar_conversa\" se o texto for um número\n//   válido do menu, senão \"enviar_menu\" com o texto do menu já montado.\n// Este node só junta a resposta com os dados da mensagem original.\nconst resposta = $('Avaliar Entrada no Backend').item.json;\n\nreturn [\n  {\n    json: {\n      telefone: original.telefone,\n      nome: original.nome,\n      instance: original.instance,\n      texto: original.texto,\n      opcaoValida: resposta.acao === 'criar_conversa',\n      departamento_id: resposta.departamento_id || null,\n      departamento_nome: resposta.departamento_nome || null,\n      mensagem: resposta.mensagem,\n    },\n  },\n];\n"
       },
       "name": "Avaliar Escolha de Departamento",
       "type": "n8n-nodes-base.code",
@@ -566,7 +570,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const mapeado = $('Avaliar Escolha de Departamento').item.json;\n\nreturn [\n  {\n    json: {\n      telefone: mapeado.telefone,\n      instance: mapeado.instance,\n      resposta: `Perfeito! Você foi direcionado para o setor de *${mapeado.departamento_nome}*. Em instantes um atendente vai continuar seu atendimento por aqui. 🙂`,\n    },\n  },\n];\n"
+        "jsCode": "const mapeado = $('Avaliar Escolha de Departamento').item.json;\n\n// Texto vem do backend: boas-vindas (atendimento único) ou confirmação\n// do setor escolhido (menu de setores) — editável na tela Setores.\nreturn [\n  {\n    json: {\n      telefone: mapeado.telefone,\n      instance: mapeado.instance,\n      resposta: mapeado.mensagem,\n    },\n  },\n];\n"
       },
       "name": "Montar Confirmação",
       "type": "n8n-nodes-base.code",
@@ -619,7 +623,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const departamentos = $json.departamentos;\n\nconst linhas = departamentos\n  .map((d, indice) => `${indice + 1} - ${d.nome}`)\n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      telefone: $json.telefone,\n      instance: $json.instance,\n      textoMenu: `Olá! Seja bem-vindo(a) 👋\\n\\nEscolha o departamento que você deseja falar:\\n\\n${linhas}\\n\\nDigite o número da opção desejada.`,\n    },\n  },\n];\n"
+        "jsCode": "// Menu já vem montado do backend (texto editável na tela Setores,\n// numeração = setores ativos em ordem alfabética).\nreturn [\n  {\n    json: {\n      telefone: $json.telefone,\n      instance: $json.instance,\n      textoMenu: $json.mensagem,\n    },\n  },\n];\n"
       },
       "name": "Montar Menu",
       "type": "n8n-nodes-base.code",
@@ -991,12 +995,12 @@
     },
     "Dentro do Horário de Funcionamento?": {
       "main": [
-        [{ "node": "Buscar Departamentos", "type": "main", "index": 0 }],
+        [{ "node": "Avaliar Entrada no Backend", "type": "main", "index": 0 }],
         [{ "node": "Enviar Mensagem - Fora do Horário", "type": "main", "index": 0 }]
       ]
     },
 
-    "Buscar Departamentos": {
+    "Avaliar Entrada no Backend": {
       "main": [[{ "node": "Avaliar Escolha de Departamento", "type": "main", "index": 0 }]]
     },
     "Avaliar Escolha de Departamento": {

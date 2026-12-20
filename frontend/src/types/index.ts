@@ -295,6 +295,23 @@ export interface UpdateAutoMessagesPayload {
   mensagem_finalizar?: string;
 }
 
+/**
+ * Como o cliente é recebido no WhatsApp — editável em /departamentos (só
+ * admin). "setores": menu numerado; "unico": uma mensagem de boas-vindas só,
+ * sem menu, e a conversa entra direto na fila de departamento_unico_id.
+ */
+export type ModoAtendimento = "setores" | "unico";
+
+export interface AtendimentoConfig {
+  modo: ModoAtendimento;
+  departamento_unico_id: string | null;
+  mensagem_boas_vindas: string;
+  mensagem_menu: string;
+  mensagem_confirmacao_setor: string;
+}
+
+export type UpdateAtendimentoConfigPayload = Partial<AtendimentoConfig>;
+
 /** Template de resposta rápida do chat — editável em /mensagens (só admin). */
 export interface QuickReply {
   id: string;

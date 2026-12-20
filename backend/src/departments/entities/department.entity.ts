@@ -8,7 +8,8 @@ export class Department {
   @Column()
   nome: string;
 
-  // Código curto usado no mapeamento do menu do WhatsApp (RH, FIN, CONT, TI, COM)
+  // Código curto de identificação (RH, FIN...). O menu do WhatsApp não usa
+  // mais: a numeração é a ordem alfabética dos setores ativos.
   @Column({ unique: true })
   codigo: string;
 

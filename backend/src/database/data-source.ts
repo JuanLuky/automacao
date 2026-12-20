@@ -13,6 +13,7 @@ import { QuickReply } from '../quick-replies/entities/quick-reply.entity';
 import { Tag } from '../tags/entities/tag.entity';
 import { ClientTag } from '../tags/entities/client-tag.entity';
 import { BotSession } from '../bot-sessions/entities/bot-session.entity';
+import { AtendimentoConfig } from '../atendimento-config/entities/atendimento-config.entity';
 
 dotenv.config();
 
@@ -37,6 +38,7 @@ export const AppDataSource = new DataSource({
     Tag,
     ClientTag,
     BotSession,
+    AtendimentoConfig,
   ],
   migrations: ['src/database/migrations/*.ts'],
   synchronize: false, // migrations controlam o schema fora do runtime da app
