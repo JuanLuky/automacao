@@ -50,7 +50,7 @@ export function ConversaPreviewPopover({
     setErro(null);
     getMessages(conversationId)
       .then((dados) => {
-        if (!cancelado) setMensagens(dados);
+        if (!cancelado) setMensagens(dados.dados);
       })
       .catch((error) => {
         if (!cancelado) setErro(normalizeError(error).message);
