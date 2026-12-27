@@ -14,8 +14,9 @@ import { SessaoModule } from './sessao.module';
     UsersModule,
     SessaoModule,
     PassportModule,
-    // Só o login usa (LoginThrottlerGuard) — 5 tentativas por minuto por
-    // IP+e-mail; passou disso, bloqueia essa combinação por 5 minutos.
+    // Login (LoginThrottlerGuard, por IP+e-mail) e troca da própria senha
+    // (SenhaThrottlerGuard, por usuário): 5 tentativas por minuto; passou
+    // disso, bloqueia por 5 minutos.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5, blockDuration: 5 * 60_000 }]),
     JwtModule.registerAsync({
       imports: [ConfigModule],

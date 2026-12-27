@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { AlertCircle, Camera, CheckCircle2, Loader2, Trash2 } from "lucide-react";
 import { AvisosCard } from "@/components/perfil/AvisosCard";
+import { TrocarSenhaCard } from "@/components/perfil/TrocarSenhaCard";
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { FotoUsuario } from "@/components/ui/FotoUsuario";
@@ -112,7 +113,7 @@ export default function MeuPerfilPage() {
         <p className="text-eyebrow font-semibold uppercase text-tide-500">Conta</p>
         <h1 className="mt-2 font-display text-display-md font-semibold text-primary">Meu perfil</h1>
         <p className="mt-2 text-[0.9375rem] text-secondary">
-          Aparece só no painel. No WhatsApp, o cliente continua vendo a foto da empresa.
+          Sua foto aparece só no painel. No WhatsApp, o cliente continua vendo a foto da empresa.
         </p>
       </header>
 
@@ -178,6 +179,7 @@ export default function MeuPerfilPage() {
       )}
 
       <AvisosCard />
+      <TrocarSenhaCard />
 
       <ConfirmModal
         open={confirmandoRemocao}

@@ -27,7 +27,9 @@ export class UsersService {
     private readonly eventsGateway: EventsGateway,
   ) {}
 
-  async create(dto: CreateUserDto): Promise<Omit<User, 'senha_hash'>> {
+  async create(
+    dto: CreateUserDto,
+  ): Promise<Omit<User, 'senha_hash' | 'senha_alterada_em'>> {
     const existente = await this.findByEmail(dto.email);
     if (existente) {
       throw new ConflictException('Já existe um usuário com esse email.');
@@ -44,7 +46,11 @@ export class UsersService {
     });
 
     const salvo = await this.usersRepository.save(user);
-    const { senha_hash: _senha_hash, ...semSenha } = salvo;
+    const {
+      senha_hash: _senha_hash,
+      senha_alterada_em: _senha_alterada_em,
+      ...semSenha
+    } = salvo;
     return semSenha;
   }
 
@@ -134,6 +140,16 @@ export class UsersService {
     const salvo = await this.findOneAtivo(id);
     const { senha_hash: _senha_hash, ...semSenha } = salvo;
     return semSenha;
+  }
+
+  // Troca feita pelo próprio usuário (a senha atual já foi conferida em
+  // AuthService.trocarSenha). Derruba todas as sessões abertas dele.
+  async trocarSenha(id: string, novaSenha: string): Promise<void> {
+    await this.usersRepository.update(id, {
+      senha_hash: await bcrypt.hash(novaSenha, SALT_ROUNDS),
+      senha_alterada_em: new Date(),
+    });
+    this.eventsGateway.desconectarUsuario(id);
   }
 
   async setAtivo(

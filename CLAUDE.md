@@ -51,7 +51,7 @@ DEPLOY-VPS.md                    # roteiro de produção numa VPS (docker-compos
 ```
 backend/src/
 ├── auth/                 # login (JWT), guard, strategy, RolesGuard + @Roles
-├── users/                 # atendentes/admins/supervisores — soft-delete (ativo / excluido_em); ProfileController (/profile) = foto de perfil do próprio usuário, só interna (nunca vai à Evolution)
+├── users/                 # atendentes/admins/supervisores — soft-delete (ativo / excluido_em); ProfileController (/profile) = foto de perfil do próprio usuário, só interna (nunca vai à Evolution); PUT /auth/senha = troca da própria senha
 ├── departments/            # setores (dinâmicos, CRUD admin)
 ├── conversations/          # entidade central — status: aguardando | em_atendimento | transferido | finalizado; tipo: cliente | grupo
 ├── messages/                # histórico + envio via Evolution quando origem = atendente; mídia (imagem/áudio/documento/vídeo)

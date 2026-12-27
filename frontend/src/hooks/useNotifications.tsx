@@ -217,8 +217,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("focus", aoFocar);
   }, [conversaNaTelaId, clearUnread]);
 
-  // O navegador só deixa tocar som depois do primeiro clique ou tecla.
+  // O navegador só deixa tocar som depois do primeiro clique ou tecla. Quem
+  // acabou de entrar já clicou, na tela de login: libera direto.
   useEffect(() => {
+    if (navigator.userActivation?.hasBeenActive) liberarSom();
     window.addEventListener("pointerdown", liberarSom);
     window.addEventListener("keydown", liberarSom);
     return () => {

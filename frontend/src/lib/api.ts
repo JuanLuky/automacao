@@ -183,7 +183,7 @@ export function normalizeError(error: unknown): ApiError {
 
   if (status === 429) {
     return {
-      message: "Muitas tentativas de login. Aguarde 5 minutos e tente de novo.",
+      message: "Muitas tentativas. Aguarde 5 minutos e tente de novo.",
       statusCode: 429,
     };
   }
@@ -212,6 +212,15 @@ export async function login(payload: LoginPayload): Promise<LoginResponse> {
 
 export async function getCurrentUser() {
   const { data } = await api.post("/auth/me");
+  return data;
+}
+
+/** Devolve o token novo: o atual deixa de valer junto com as outras sessões. */
+export async function trocarMinhaSenha(
+  senha_atual: string,
+  nova_senha: string,
+): Promise<{ access_token: string }> {
+  const { data } = await api.put("/auth/senha", { senha_atual, nova_senha });
   return data;
 }
 
