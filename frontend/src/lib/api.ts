@@ -478,6 +478,29 @@ export async function getMediaObjectUrl(
   return URL.createObjectURL(data as Blob);
 }
 
+// Perfil do próprio usuário (só a foto é editável; o resto é do admin).
+export async function getMeuPerfil(): Promise<User> {
+  const { data } = await api.get<User>("/profile/me");
+  return data;
+}
+
+export async function salvarMinhaFoto(
+  imagem_base64: string,
+): Promise<{ foto_atualizada_em: string }> {
+  const { data } = await api.put("/profile/me/foto", { imagem_base64 });
+  return data;
+}
+
+export async function removerMinhaFoto(): Promise<void> {
+  await api.delete("/profile/me/foto");
+}
+
+// Blob autenticado (sem token na URL), como getMediaObjectUrl.
+export async function getFotoUsuarioObjectUrl(userId: string): Promise<string> {
+  const { data } = await api.get(`/profile/${userId}/foto`, { responseType: "blob" });
+  return URL.createObjectURL(data as Blob);
+}
+
 export async function getUsers(): Promise<User[]> {
   return buscarTodasPaginas<User>("/users");
 }

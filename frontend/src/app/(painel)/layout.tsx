@@ -35,6 +35,7 @@ import { NotificationsProvider } from "@/hooks/useNotifications";
 import { QuickRepliesProvider } from "@/hooks/useQuickReplies";
 import { RoleLabelsProvider, useRoleLabels } from "@/hooks/useRoleLabels";
 import { TagsProvider } from "@/hooks/useTags";
+import { FotoUsuario } from "@/components/ui/FotoUsuario";
 
 // "Fila" e "Grupos" saíram daqui: viraram abas dentro de /atendimentos, e
 // ficar nos dois lugares confundia (mesma lista, dois caminhos). As rotas
@@ -284,12 +285,27 @@ export default function PainelLayout({
                     {mounted && theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
                   </button>
 
-                  <div className="hidden text-right sm:block">
-                    <p className="text-[0.8125rem] font-medium text-primary">
-                      {user?.nome}
-                    </p>
-                    <UserRoleLabel role={user?.role} />
-                  </div>
+                  {/* Foto + nome levam ao perfil; no celular o nome some e a foto fica. */}
+                  {user && (
+                    <Link
+                      href="/meu-perfil"
+                      aria-label="Meu perfil"
+                      className="flex items-center gap-2.5 rounded-lg transition-opacity hover:opacity-80"
+                    >
+                      <div className="hidden text-right sm:block">
+                        <p className="text-[0.8125rem] font-medium text-primary">
+                          {user.nome}
+                        </p>
+                        <UserRoleLabel role={user.role} />
+                      </div>
+                      <FotoUsuario
+                        id={user.id}
+                        nome={user.nome}
+                        foto_atualizada_em={user.foto_atualizada_em}
+                        size={34}
+                      />
+                    </Link>
+                  )}
 
                   <button
                     type="button"

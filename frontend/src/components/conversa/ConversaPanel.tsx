@@ -25,10 +25,10 @@ import {
   Send,
   Square,
   Trash2,
-  User as UserIcon,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { FotoUsuario } from "@/components/ui/FotoUsuario";
 import { Button } from "@/components/ui/Button";
 import { ClientTagsPicker } from "@/components/ui/ClientTagsPicker";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
@@ -687,7 +687,12 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               </span>
               {conversa.atendente && (
                 <span className="flex items-center gap-1">
-                  <UserIcon size={13} />
+                  <FotoUsuario
+                    id={conversa.atendente.id}
+                    nome={conversa.atendente.nome}
+                    foto_atualizada_em={conversa.atendente.foto_atualizada_em}
+                    size={18}
+                  />
                   {conversa.atendente.nome}
                 </span>
               )}
@@ -877,7 +882,14 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                 </span>
               )}
               {m.origem === "atendente" && m.atendente && (
-                <span className="mb-1 px-1 text-[0.75rem] font-semibold text-tide-400">
+                <span className="mb-1 flex items-center gap-1.5 px-1 text-[0.75rem] font-semibold text-tide-400">
+                  <FotoUsuario
+                    id={m.atendente.id}
+                    nome={m.atendente.nome}
+                    foto_atualizada_em={m.atendente.foto_atualizada_em}
+                    size={18}
+                  />
+                  <span>
                   {
                     m.atendente.nome
                       .trim()
@@ -890,6 +902,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                   }
                   {m.atendente.departamento &&
                     ` - ${m.atendente.departamento.nome.toUpperCase()}`}
+                  </span>
                 </span>
               )}
               {/* origem atendente sem atendente vinculado = mensagem mandada

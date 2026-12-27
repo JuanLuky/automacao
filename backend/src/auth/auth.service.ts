@@ -39,6 +39,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         departamento_id: user.departamento_id,
+        foto_atualizada_em: user.foto_atualizada_em,
       },
     };
   }

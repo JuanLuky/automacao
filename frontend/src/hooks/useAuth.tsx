@@ -34,6 +34,8 @@ interface AuthContextValue {
   isAuthenticated: boolean;
   signIn: (payload: LoginPayload) => Promise<User>;
   signOut: (motivo?: MotivoSaida) => void;
+  /** Junta campos no usuário logado (ex.: foto nova) sem recarregar a página. */
+  atualizarUsuario: (campos: Partial<User>) => void;
 }
 
 /** Sessão salva que não serve mais: token vencido, ou parada há mais de 30 min. */
@@ -72,6 +74,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     atividadeStorage.marcar();
     setUser(data.user);
     return data.user;
+  }, []);
+
+  const atualizarUsuario = useCallback((campos: Partial<User>) => {
+    setUser((atual) => {
+      if (!atual) return atual;
+      const novo = { ...atual, ...campos };
+      userStorage.set(novo);
+      return novo;
+    });
   }, []);
 
   // Evita redirecionar várias vezes quando vários requests voltam 401 juntos.
@@ -145,8 +156,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: Boolean(user),
       signIn,
       signOut,
+      atualizarUsuario,
     }),
-    [user, isLoading, signIn, signOut],
+    [user, isLoading, signIn, signOut, atualizarUsuario],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

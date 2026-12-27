@@ -58,6 +58,11 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   excluido_em: Date | null;
 
+  // Foto de perfil (só interna, nunca vai pra Evolution): o arquivo fica em
+  // uploads/perfis/<id>.jpg; esta data serve de versão pro cache do painel.
+  @Column({ type: 'timestamptz', nullable: true })
+  foto_atualizada_em: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   criado_em: Date;
 }

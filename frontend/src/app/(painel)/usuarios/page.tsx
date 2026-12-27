@@ -14,6 +14,7 @@ import {
   UserPlus,
   UserX,
 } from "lucide-react";
+import { FotoUsuario } from "@/components/ui/FotoUsuario";
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { Field } from "@/components/ui/Field";
@@ -312,9 +313,12 @@ export default function UsuariosPage() {
           <ul className="divide-y divide-app">
             {usuariosFiltrados.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                <div className="min-w-0">
-                  <p className="text-[0.875rem] font-medium text-primary">{u.nome}</p>
-                  <p className="text-[0.8125rem] text-secondary">{u.email}</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <FotoUsuario id={u.id} nome={u.nome} foto_atualizada_em={u.foto_atualizada_em} size={36} />
+                  <div className="min-w-0">
+                    <p className="text-[0.875rem] font-medium text-primary">{u.nome}</p>
+                    <p className="text-[0.8125rem] text-secondary">{u.email}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3 text-[0.8125rem]">
                   {u.departamento && (

@@ -30,6 +30,8 @@ export interface User {
   ativo: boolean;
   departamento?: Department;
   departamento_id?: string;
+  // Versão da foto de perfil (só interna, ver FotoUsuario); null = sem foto.
+  foto_atualizada_em?: string | null;
 }
 
 export interface Message {
