@@ -12,7 +12,10 @@ function buscarFoto(id: string, versao: string): Promise<string | null> {
   const chave = `${id}:${versao}`;
   let promessa = cache.get(chave);
   if (!promessa) {
-    promessa = getFotoUsuarioObjectUrl(id).catch(() => null);
+    promessa = getFotoUsuarioObjectUrl(id, versao).catch(() => {
+      cache.delete(chave); // falha de rede não pode esconder a foto até recarregar
+      return null;
+    });
     cache.set(chave, promessa);
   }
   return promessa;

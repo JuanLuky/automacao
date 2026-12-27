@@ -495,9 +495,14 @@ export async function removerMinhaFoto(): Promise<void> {
   await api.delete("/profile/me/foto");
 }
 
-// Blob autenticado (sem token na URL), como getMediaObjectUrl.
-export async function getFotoUsuarioObjectUrl(userId: string): Promise<string> {
-  const { data } = await api.get(`/profile/${userId}/foto`, { responseType: "blob" });
+// Blob autenticado (sem token na URL), como getMediaObjectUrl. A versão vai na
+// URL porque a resposta fica no cache do navegador: sem ela, a foto trocada
+// continuaria aparecendo antiga.
+export async function getFotoUsuarioObjectUrl(userId: string, versao: string): Promise<string> {
+  const { data } = await api.get(`/profile/${userId}/foto`, {
+    params: { v: versao },
+    responseType: "blob",
+  });
   return URL.createObjectURL(data as Blob);
 }
 

@@ -27,6 +27,9 @@ async function prepararFoto(arquivo: File): Promise<string> {
   canvas.height = LADO;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não foi possível preparar a foto neste navegador.");
+  // JPEG não tem transparência: sem isto, PNG recortado ficaria com fundo preto.
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, LADO, LADO);
   ctx.drawImage(bitmap, (bitmap.width - lado) / 2, (bitmap.height - lado) / 2, lado, lado, 0, 0, LADO, LADO);
   bitmap.close();
   return canvas.toDataURL("image/jpeg", 0.85);
