@@ -138,7 +138,17 @@ function ehLogin(error: AxiosError): boolean {
 }
 
 api.interceptors.response.use(undefined, (error: AxiosError) => {
-  if (error.response?.status === 401 && !ehLogin(error)) aoSessaoExpirar?.();
+  if (error.response?.status === 401 && !ehLogin(error)) {
+    // A senha acabou de ser trocada (nesta ou em outra aba) e esta chamada
+    // saiu com o token antigo: refaz com o novo em vez de deslogar. Não
+    // entra em laço: a repetição leva o token atual e, se der 401, cai fora.
+    const enviado = error.config?.headers?.Authorization;
+    const atual = tokenStorage.get();
+    if (error.config && enviado && atual && enviado !== `Bearer ${atual}`) {
+      return api.request(error.config);
+    }
+    aoSessaoExpirar?.();
+  }
   return Promise.reject(error);
 });
 

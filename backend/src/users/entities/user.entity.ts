@@ -39,6 +39,11 @@ export class User {
   @Column({ select: false })
   senha_hash: string;
 
+  // Última troca de senha: derruba os tokens emitidos antes dela (ver
+  // SessaoService). select: false porque só essa checagem precisa dela.
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  senha_alterada_em: Date | null;
+
   @Column({ type: 'uuid', nullable: true })
   departamento_id: string | null;
 

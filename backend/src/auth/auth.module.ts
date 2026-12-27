@@ -7,10 +7,12 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { UsersModule } from '../users/users.module';
+import { SessaoModule } from './sessao.module';
 
 @Module({
   imports: [
     UsersModule,
+    SessaoModule,
     PassportModule,
     // Só o login usa (LoginThrottlerGuard) — 5 tentativas por minuto por
     // IP+e-mail; passou disso, bloqueia essa combinação por 5 minutos.

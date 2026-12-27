@@ -401,8 +401,8 @@ export default function UsuariosPage() {
         }
         description={
           acaoConfirmando?.tipo === "excluir"
-            ? "O usuário some da lista e não pode ser reativado. O histórico de conversas e mensagens é preservado."
-            : "O usuário fica impedido de fazer login até ser reativado, mas continua aparecendo na lista."
+            ? "O usuário sai do painel na hora, some da lista e não pode ser reativado. O histórico de conversas e mensagens é preservado."
+            : "O usuário sai do painel na hora e não consegue entrar até ser reativado, mas continua aparecendo na lista."
         }
         confirmLabel={acaoConfirmando?.tipo === "excluir" ? "Excluir" : "Inativar"}
         loading={executandoAcao}

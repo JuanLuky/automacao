@@ -7,12 +7,12 @@ import {
 } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
 import { Server, Socket } from 'socket.io';
-import { UserRole } from '../users/entities/user.entity';
 import { ConversationTipo } from '../conversations/enums/conversation-tipo.enum';
 import {
   UsuarioAutenticado,
   temVisaoTotal,
 } from '../auth/usuario-autenticado';
+import { SessaoService } from '../auth/sessao.service';
 
 // Mesma allowlist do CORS HTTP (ver main.ts): CORS_ORIGIN aceita uma ou
 // várias origens separadas por vírgula; sem a env, cai no dev local padrão
@@ -62,7 +62,10 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly jwtService: JwtService) {}
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly sessaoService: SessaoService,
+  ) {}
 
   async handleConnection(client: Socket) {
     const usuario = await this.autenticar(client);
@@ -92,6 +95,14 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.logger.log(`Cliente desconectado do socket: ${client.id}`);
   }
 
+  // Derruba todas as conexões abertas de um usuário: perdeu o acesso, ou
+  // mudou de papel/setor/senha e precisa reconectar para entrar nas rooms
+  // certas. O painel recebe "io server disconnect" e confere a sessão
+  // (ver useAuth no frontend). Chamar sempre DEPOIS de gravar no banco.
+  desconectarUsuario(usuarioId: string) {
+    this.server?.in(roomUsuario(usuarioId)).disconnectSockets(true);
+  }
+
   private async autenticar(
     client: Socket,
   ): Promise<UsuarioAutenticado | null> {
@@ -110,13 +121,7 @@ export class EventsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       // WebsocketModule, JWT_SECRET) — verifyAsync rejeita token expirado
       // ou com assinatura inválida.
       const payload = await this.jwtService.verifyAsync(token);
-      if (!payload?.sub || !payload?.role) return null;
-      return {
-        id: payload.sub,
-        email: payload.email,
-        role: payload.role as UserRole,
-        departamento_id: payload.departamento_id ?? null,
-      };
+      return await this.sessaoService.validar(payload);
     } catch {
       return null;
     }
