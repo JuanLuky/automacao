@@ -37,6 +37,7 @@ menu-departamentos.json          # JSON auxiliar (versão anterior/simplificada 
 PROGRESSO.md                     # histórico de construção, sessão por sessão — ver topo deste arquivo
 SETUP-NOVA-MAQUINA.md            # roteiro operacional pra colocar o projeto de pé numa máquina nova (.env, npm, docker, Evolution, n8n)
 DEPLOY-VPS.md                    # roteiro de produção numa VPS (docker-compose.prod.yml + Caddyfile + .env.prod.example + scripts/backup.sh)
+DEPLOY-VARIAS-EMPRESAS.md        # várias empresas na mesma VPS, uma cópia isolada por empresa (docker-compose.empresa.yml por cima do prod + docker-compose.borda.yml + borda/Caddyfile + scripts/empresas.sh; dados em empresas/<nome>/, fora do git)
 ```
 
 ## Separação de responsabilidades (não mexer nisso sem motivo forte)

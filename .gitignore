@@ -1,3 +1,6 @@
 .env
 
 backups/
+
+# Várias empresas na mesma VPS: .env, uploads e backups de cada uma
+empresas/

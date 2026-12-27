@@ -898,3 +898,11 @@ Pedido do usuário: atender empresas pequenas (ex.: clínica de estética que at
 - **n8n** (`fluxo-completo-com-backend.json`): `Buscar Departamentos` virou `Avaliar Entrada no Backend` (POST no endpoint novo); `Avaliar Escolha de Departamento`, `Montar Confirmação` e `Montar Menu` só repassam o que o backend decidiu. Precisa reimportar ou editar os 4 nodes na UI.
 
 **Testado**: `tsc --noEmit` limpo nos dois, `next build` ok, `avaliarEntrada` com repositório simulado (menu, escolha válida, número fora da lista, modo único com e sem nome, setor inválido no salvar). **Não testado** com WhatsApp real nem no navegador.
+
+### Várias empresas na mesma VPS (2026-12-26)
+
+Pedido: atender de 2 a 3 empresas numa VPS só, sem risco de conversa de uma aparecer na outra. Decisão: **uma cópia completa e isolada por empresa** (projeto Docker `mare-<nome>`), em vez de um banco único com `empresa_id`, porque ali um filtro esquecido mostraria conversas de um cliente a outro. Só o Caddy é compartilhado (`docker-compose.borda.yml`), e ele fala com cada empresa por portas em `127.0.0.1`, sem entrar na rede de nenhuma.
+
+O código do backend e do painel não mudou: a imagem do painel é compilada com `NEXT_PUBLIC_API_URL=/api` e `NEXT_PUBLIC_WS_URL=/`, então chama o próprio domínio e serve para todas. A instalação única (`DEPLOY-VPS.md`) continua igual.
+
+Testado com duas empresas lado a lado: login, chave do n8n e rede de uma recusados na outra; tempo real só no painel certo; backup, restauração, atualização e volta automática de versão. **Falta testar** com WhatsApp real, o fluxo do n8n importado e uma VPS com domínio e HTTPS de verdade.

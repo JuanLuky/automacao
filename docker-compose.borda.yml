@@ -1,0 +1,37 @@
+# Caddy central: a única peça compartilhada entre as empresas de uma VPS.
+# Recebe 80/443 e encaminha cada domínio para as portas locais da empresa.
+# Usa a rede da própria VPS para alcançar 127.0.0.1 sem entrar na rede de
+# nenhuma empresa. Gerenciado por scripts/empresas.sh.
+
+name: mare-borda
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 128m
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?defina ACME_EMAIL em empresas/.borda.env}
+    volumes:
+      # Pastas inteiras, não o arquivo: editar um arquivo montado sozinho
+      # troca o inode e o container continuaria vendo a versão antiga.
+      - ./borda:/etc/caddy:ro
+      - ./empresas/.caddy:/etc/caddy-empresas:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

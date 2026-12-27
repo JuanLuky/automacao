@@ -1,0 +1,6 @@
+{
+	email {$ACME_EMAIL}
+}
+
+# Um arquivo por empresa, gerado por scripts/empresas.sh nova.
+import /etc/caddy-empresas/*.caddy

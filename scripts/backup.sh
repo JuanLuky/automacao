@@ -24,20 +24,33 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ"
 
-if [[ ! -f .env ]]; then
-  echo "ERRO: .env não encontrado em $RAIZ — backup abortado." >&2
+# Com EMPRESA definida (scripts/empresas.sh), tudo vem de empresas/<nome>/ e
+# do projeto Docker mare-<nome>. Sem ela, é a instalação única de sempre.
+BASE="$RAIZ"
+PASTA_UPLOADS="$RAIZ/backend"
+PROJETO_PADRAO="mare"
+COMPOSE=(docker compose -f docker-compose.prod.yml)
+if [[ -n "${EMPRESA:-}" ]]; then
+  BASE="$RAIZ/empresas/$EMPRESA"
+  PASTA_UPLOADS="$BASE"
+  PROJETO_PADRAO="mare-$EMPRESA"
+  COMPOSE=(docker compose -p "$PROJETO_PADRAO" --env-file "$BASE/.env"
+    -f docker-compose.prod.yml -f docker-compose.empresa.yml)
+fi
+
+if [[ ! -f "$BASE/.env" ]]; then
+  echo "ERRO: .env não encontrado em $BASE — backup abortado." >&2
   exit 1
 fi
 
 # shellcheck disable=SC1091
-set -a; source .env; set +a
+set -a; source "$BASE/.env"; set +a
 
-COMPOSE=(docker compose -f docker-compose.prod.yml)
 DATA="$(date +%Y-%m-%d_%H%M)"
-DESTINO="$RAIZ/backups/$DATA"
+DESTINO="$BASE/backups/$DATA"
 RETENCAO="${BACKUP_DIAS_RETENCAO:-7}"
 # Nome do projeto no compose prod é "mare" (name: mare) → volumes mare_*.
-PROJETO="${COMPOSE_PROJECT_NAME:-mare}"
+PROJETO="${COMPOSE_PROJECT_NAME:-$PROJETO_PADRAO}"
 
 if [[ -z "${N8N_ENCRYPTION_KEY:-}" ]]; then
   echo "[$(date)] AVISO: N8N_ENCRYPTION_KEY vazia no .env — as credenciais do n8n" >&2
@@ -52,7 +65,7 @@ if ! "${COMPOSE[@]}" exec -T postgres pg_isready -U "${POSTGRES_USER:?POSTGRES_U
   exit 1
 fi
 
-mkdir -p "$DESTINO" "$RAIZ/backend/uploads"
+mkdir -p "$DESTINO" "$PASTA_UPLOADS/uploads"
 echo "[$(date)] Backup em $DESTINO"
 
 for banco in atendimento_db evolution_db n8n_db; do
@@ -66,7 +79,7 @@ for banco in atendimento_db evolution_db n8n_db; do
   mv "$DESTINO/$banco.dump.tmp" "$DESTINO/$banco.dump"
 done
 
-tar -czf "$DESTINO/uploads.tar.gz" -C "$RAIZ/backend" uploads
+tar -czf "$DESTINO/uploads.tar.gz" -C "$PASTA_UPLOADS" uploads
 
 for volume in evolution_instances n8n_data; do
   docker run --rm -v "${PROJETO}_${volume}:/dados:ro" -v "$DESTINO":/saida alpine \
@@ -89,5 +102,5 @@ else
 fi
 
 # Retenção local (o remoto é controlado pela regra do bucket).
-find "$RAIZ/backups" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$RETENCAO" -exec rm -rf {} +
+find "$BASE/backups" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$RETENCAO" -exec rm -rf {} +
 echo "[$(date)] OK"

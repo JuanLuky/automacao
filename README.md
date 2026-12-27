@@ -2,7 +2,7 @@
 
 Este `docker-compose.yml` sobe o projeto inteiro de atendimento WhatsApp: um Postgres compartilhado (com 3 bancos separados), Redis (exigido pela Evolution API), a própria Evolution API, o n8n, um pgAdmin para inspecionar os bancos, e o backend (NestJS) e o frontend (Next.js).
 
-Passo a passo completo numa máquina nova: [`SETUP-NOVA-MAQUINA.md`](./SETUP-NOVA-MAQUINA.md). Produção: [`DEPLOY-VPS.md`](./DEPLOY-VPS.md).
+Passo a passo completo numa máquina nova: [`SETUP-NOVA-MAQUINA.md`](./SETUP-NOVA-MAQUINA.md). Produção: [`DEPLOY-VPS.md`](./DEPLOY-VPS.md) (um cliente por VPS) ou [`DEPLOY-VARIAS-EMPRESAS.md`](./DEPLOY-VARIAS-EMPRESAS.md) (várias empresas isoladas na mesma VPS).
 
 ## Como usar
 
