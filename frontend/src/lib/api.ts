@@ -138,7 +138,17 @@ function ehLogin(error: AxiosError): boolean {
 }
 
 api.interceptors.response.use(undefined, (error: AxiosError) => {
-  if (error.response?.status === 401 && !ehLogin(error)) aoSessaoExpirar?.();
+  if (error.response?.status === 401 && !ehLogin(error)) {
+    // A senha acabou de ser trocada (nesta ou em outra aba) e esta chamada
+    // saiu com o token antigo: refaz com o novo em vez de deslogar. Não
+    // entra em laço: a repetição leva o token atual e, se der 401, cai fora.
+    const enviado = error.config?.headers?.Authorization;
+    const atual = tokenStorage.get();
+    if (error.config && enviado && atual && enviado !== `Bearer ${atual}`) {
+      return api.request(error.config);
+    }
+    aoSessaoExpirar?.();
+  }
   return Promise.reject(error);
 });
 
@@ -173,7 +183,7 @@ export function normalizeError(error: unknown): ApiError {
 
   if (status === 429) {
     return {
-      message: "Muitas tentativas de login. Aguarde 5 minutos e tente de novo.",
+      message: "Muitas tentativas. Aguarde 5 minutos e tente de novo.",
       statusCode: 429,
     };
   }
@@ -202,6 +212,15 @@ export async function login(payload: LoginPayload): Promise<LoginResponse> {
 
 export async function getCurrentUser() {
   const { data } = await api.post("/auth/me");
+  return data;
+}
+
+/** Devolve o token novo: o atual deixa de valer junto com as outras sessões. */
+export async function trocarMinhaSenha(
+  senha_atual: string,
+  nova_senha: string,
+): Promise<{ access_token: string }> {
+  const { data } = await api.put("/auth/senha", { senha_atual, nova_senha });
   return data;
 }
 
@@ -475,6 +494,34 @@ export async function getMediaObjectUrl(
     `/conversations/${conversationId}/messages/${messageId}/media`,
     { responseType: "blob" },
   );
+  return URL.createObjectURL(data as Blob);
+}
+
+// Perfil do próprio usuário (só a foto é editável; o resto é do admin).
+export async function getMeuPerfil(): Promise<User> {
+  const { data } = await api.get<User>("/profile/me");
+  return data;
+}
+
+export async function salvarMinhaFoto(
+  imagem_base64: string,
+): Promise<{ foto_atualizada_em: string }> {
+  const { data } = await api.put("/profile/me/foto", { imagem_base64 });
+  return data;
+}
+
+export async function removerMinhaFoto(): Promise<void> {
+  await api.delete("/profile/me/foto");
+}
+
+// Blob autenticado (sem token na URL), como getMediaObjectUrl. A versão vai na
+// URL porque a resposta fica no cache do navegador: sem ela, a foto trocada
+// continuaria aparecendo antiga.
+export async function getFotoUsuarioObjectUrl(userId: string, versao: string): Promise<string> {
+  const { data } = await api.get(`/profile/${userId}/foto`, {
+    params: { v: versao },
+    responseType: "blob",
+  });
   return URL.createObjectURL(data as Blob);
 }
 

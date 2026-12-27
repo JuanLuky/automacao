@@ -899,6 +899,7 @@ Pedido do usuário: atender empresas pequenas (ex.: clínica de estética que at
 
 **Testado**: `tsc --noEmit` limpo nos dois, `next build` ok, `avaliarEntrada` com repositório simulado (menu, escolha válida, número fora da lista, modo único com e sem nome, setor inválido no salvar). **Não testado** com WhatsApp real nem no navegador.
 
+<<<<<<< HEAD
 ### Skills, plugins e MCPs do Claude Code no projeto (2026-12-26)
 
 Pedido do usuário. Nada do Maré (código, containers, `.env`) mudou; é só ferramenta de desenvolvimento.
@@ -918,3 +919,23 @@ Pedido do usuário: instalar remotion, onetake, collage broll e lemo opuscar, e 
 - **Instaladas no projeto**: `remotion-*` (`remotion-dev/skills`), `onetake` (`feitangyuan/onetake`) e `gbro-collage-broll` (`pyang5166`) em `.claude/skills/`; `lemo-opuscar` (`lemomo-ai`) como plugin em `.claude/settings.json`. Uma sessão nova carregou as quatro sem erro. Licenças: `onetake` é só para uso não comercial e o `lemo-opuscar` tem partes não comerciais (não usar para divulgar o Maré); Remotion é grátis até 3 pessoas na empresa. O collage broll precisa de uma chave paga do Gemini (não configurada). `.claude/skills/onetake/cases/` tem cerca de 120 MB de vídeos de exemplo: não mandar para o git.
 - **Reels**: feito com HyperFrames. Fonte em `marketing/reels-mare-v1/` (`index.html` + `assets/`), 1080x1920, 30s. Narração com Kokoro (voz `pf_dora`, gerada localmente), legenda palavra por palavra e telas recriadas com dados fictícios. Música de Sascha Ende (ende.app), CC BY 4.0: o crédito é obrigatório no post. Para renderizar de novo: `npx hyperframes render --workers 1` dentro da pasta.
 - **Reels, versão 2 (mesmo dia)**: pedido de voz masculina e visual mais rico. Fonte em `marketing/reels-mare-v2/`; a versão 1 ficou em `marketing/reels-mare-v1/`. Mesmo roteiro e 30s. Narração com Supertonic 3 (voz `M2`, local, modelo OpenRAIL-M: uso comercial permitido, mas pede avisar que o áudio foi gerado por IA). Tempos das palavras em `assets/voz.js`; as animações e a legenda usam esses tempos. Visual com telas em 3D, ondas contínuas, movimentos de câmera e efeitos sonoros próprios.
+=======
+### Foto de perfil do usuário no painel (2026-12-27)
+
+Pedido: cada usuário poder colocar a própria foto, só para o painel ficar mais bonito, sem poder mudar nome ou dados. A foto é **só interna**: nada vai para a Evolution, e no WhatsApp o cliente continua vendo a foto da empresa.
+
+- **Backend:** coluna `users.foto_atualizada_em` (timestamptz, null = sem foto; migration `AddUserFotoPerfil1798400000000`). Arquivo em `uploads/perfis/<id>.jpg` (entra no backup de uploads). `ProfileController` (`/profile`, só `JwtAuthGuard`, fora do `UsersController` que é admin): `GET /profile/me`, `PUT /profile/me/foto { imagem_base64 }`, `DELETE /profile/me/foto`, `GET /profile/:id/foto`. O id de quem altera vem sempre do JWT; nenhuma rota muda nome, e-mail, papel ou setor; inativo/excluído é recusado. Só JPEG conferido pelos bytes (FF D8 FF), no máximo 300 KB; a foto sai com `image/jpeg`, `nosniff` e `Cache-Control: private`. O login devolve `foto_atualizada_em`.
+- **Painel:** tela `/meu-perfil` (todos os papéis; dados só leitura, "Para corrigir seus dados, fale com o administrador"), recorte quadrado 256x256 JPEG no navegador (orientação EXIF via `createImageBitmap`). Componente `FotoUsuario` (blob autenticado, cache por id + `foto_atualizada_em`, iniciais sem foto) no topo (leva ao perfil; no celular só a foto), nas mensagens da equipe, no cabeçalho da conversa, na lista de atendimentos e em Usuários. `useAuth.atualizarUsuario` troca a foto do topo sem recarregar.
+
+Testado no notebook contra o banco local (backend de teste na porta 3005, migration aplicada e revertida depois): login com o campo novo, `/profile/me` sem `senha_hash`, PNG/arquivo grande/corpo vazio recusados (400), JPEG aceito, cabeçalhos da foto, `nome`/`role` no corpo ignorados, UUID inválido 400, sem foto 404, sem token 401, remoção. tsc e build dos dois lados ok. Testado no navegador (computador e celular): troca, foto deitada de celular, PNG transparente, arquivo inválido, remoção, topo atualizando sem recarregar e usuário inativo recusado.
+
+### Acesso cortado na hora, avisos e troca da própria senha (2026-12-27)
+
+Pedido: inativar alguém precisa valer na hora (antes o token seguia valendo até 8h); aviso com som e notificação para mensagem nova; cada usuário trocar a própria senha.
+
+- **Acesso:** `SessaoService.validar` (`backend/src/auth/`) é a única regra de "este token ainda vale", usada pelo `JwtStrategy` e pelo handshake do socket: usuário inexistente, inativo ou excluído dá 401, e papel/setor vêm do banco. Coluna `users.senha_alterada_em` (migration `AddUserSenhaAlteradaEm1798500000000`): token com `iat` anterior é recusado. `EventsGateway.desconectarUsuario` derruba os sockets ao inativar, excluir ou mudar papel, setor ou senha. No painel, `useAuth` trata `io server disconnect`: confere `/profile/me`, desloga no 401 ou atualiza os dados e reconecta (espera de 1s, dobrando até 30s). O admin não consegue inativar, excluir nem rebaixar a si mesmo (400). A chave do n8n não muda.
+- **Avisos:** `lib/avisos.ts` + `useNotifications`. Som por WebAudio (no máximo um a cada 2s, liberado no primeiro clique), notificação do navegador só com a aba sem foco e **sem o texto da mensagem**, `(3) Maré` no título. `nova_conversa` na fila do setor também avisa. Com várias abas, só uma toca. Preferências em `/meu-perfil`, por navegador (som ligado, notificação desligada). Notificação exige HTTPS ou localhost, e o Chrome do Android não mostra.
+- **Senha:** `PUT /auth/senha { senha_atual, nova_senha }`, mínimo de 8 caracteres e máximo de 72 bytes (limite do bcrypt), 5 tentativas por minuto por usuário (`SenhaThrottlerGuard`). Senha atual errada dá 400, não 401, porque 401 desloga. Derruba as outras sessões e devolve um token novo. O reset pelo admin também derruba as sessões da pessoa.
+
+Testado no navegador (dois usuários, várias abas, dois aparelhos, celular) contra um banco de teste; tsc e build dos dois lados ok. O som e a notificação foram conferidos por simulação (o navegador de teste não tem áudio nem sistema de notificação). **Não testado** com WhatsApp real.
+>>>>>>> ba657411c03c234dd86690fbf82be93f6f1a83d4

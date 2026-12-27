@@ -39,6 +39,11 @@ export class User {
   @Column({ select: false })
   senha_hash: string;
 
+  // Última troca de senha: derruba os tokens emitidos antes dela (ver
+  // SessaoService). select: false porque só essa checagem precisa dela.
+  @Column({ type: 'timestamptz', nullable: true, select: false })
+  senha_alterada_em: Date | null;
+
   @Column({ type: 'uuid', nullable: true })
   departamento_id: string | null;
 
@@ -57,6 +62,11 @@ export class User {
   // aparecendo no GET /users. excluido_em preenchido = some da lista.
   @Column({ type: 'timestamptz', nullable: true })
   excluido_em: Date | null;
+
+  // Foto de perfil (só interna, nunca vai pra Evolution): o arquivo fica em
+  // uploads/perfis/<id>.jpg; esta data serve de versão pro cache do painel.
+  @Column({ type: 'timestamptz', nullable: true })
+  foto_atualizada_em: Date | null;
 
   @CreateDateColumn({ type: 'timestamptz' })
   criado_em: Date;

@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
+import { FotoUsuario } from "@/components/ui/FotoUsuario";
 import { Avatar } from "@/components/ui/Avatar";
 import { AvisoWhatsappDesconectado } from "@/components/ui/AvisoWhatsappDesconectado";
 import { BotSessionModal } from "@/components/ui/BotSessionModal";
@@ -213,8 +214,14 @@ function LinhaConversa({
               </span>
             )}
             {c.atendente && (
-              <span className="truncate text-[0.6875rem] text-muted">
-                {c.atendente.nome}
+              <span className="flex min-w-0 items-center gap-1 text-[0.6875rem] text-muted">
+                <FotoUsuario
+                  id={c.atendente.id}
+                  nome={c.atendente.nome}
+                  foto_atualizada_em={c.atendente.foto_atualizada_em}
+                  size={16}
+                />
+                <span className="truncate">{c.atendente.nome}</span>
               </span>
             )}
             {tags.map((tag) => (

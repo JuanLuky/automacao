@@ -4,7 +4,8 @@ import { ConversationTipo } from '../conversations/enums/conversation-tipo.enum'
 
 // Forma de `req.user` depois do JwtAuthGuard (ver JwtStrategy.validate) e
 // também do usuário autenticado no handshake do Socket.IO
-// (ver EventsGateway.handleConnection) — os dois derivam dos mesmos claims.
+// (ver EventsGateway.handleConnection) — os dois vêm de SessaoService.validar,
+// com papel e setor lidos do banco, não do token.
 export interface UsuarioAutenticado {
   id: string;
   email: string;

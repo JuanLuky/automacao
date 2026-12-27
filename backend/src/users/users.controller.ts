@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -31,22 +31,22 @@ export class UsersController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateUserDto) {
-    return this.usersService.update(id, dto);
+  update(@Param('id') id: string, @Body() dto: UpdateUserDto, @Req() req: any) {
+    return this.usersService.update(id, dto, req.user.id);
   }
 
   @Patch(':id/inactivate')
-  inactivate(@Param('id') id: string) {
-    return this.usersService.setAtivo(id, false);
+  inactivate(@Param('id') id: string, @Req() req: any) {
+    return this.usersService.setAtivo(id, false, req.user.id);
   }
 
   @Patch(':id/reactivate')
-  reactivate(@Param('id') id: string) {
-    return this.usersService.setAtivo(id, true);
+  reactivate(@Param('id') id: string, @Req() req: any) {
+    return this.usersService.setAtivo(id, true, req.user.id);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(id);
+  remove(@Param('id') id: string, @Req() req: any) {
+    return this.usersService.remove(id, req.user.id);
   }
 }
