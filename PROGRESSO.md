@@ -898,3 +898,23 @@ Pedido do usuário: atender empresas pequenas (ex.: clínica de estética que at
 - **n8n** (`fluxo-completo-com-backend.json`): `Buscar Departamentos` virou `Avaliar Entrada no Backend` (POST no endpoint novo); `Avaliar Escolha de Departamento`, `Montar Confirmação` e `Montar Menu` só repassam o que o backend decidiu. Precisa reimportar ou editar os 4 nodes na UI.
 
 **Testado**: `tsc --noEmit` limpo nos dois, `next build` ok, `avaliarEntrada` com repositório simulado (menu, escolha válida, número fora da lista, modo único com e sem nome, setor inválido no salvar). **Não testado** com WhatsApp real nem no navegador.
+
+### Skills, plugins e MCPs do Claude Code no projeto (2026-12-26)
+
+Pedido do usuário. Nada do Maré (código, containers, `.env`) mudou; é só ferramenta de desenvolvimento.
+
+- **`.claude/settings.json`** (novo, escopo do projeto): plugins `superpowers`, `context7`, `hyperframes` (marketplace oficial), `taste-skill` (`Leonxlnx`, skill `design-taste-frontend`), `agent-browser` (`vercel-labs`), `ponytail` (`DietrichGebert`), `claude-mem` (`thedotmack`), `brag` (`latent-spaces`), `marketing-skills` (`coreyhaines31`, inclui `pricing`), `graphify` (`Graphify-Labs`), `agent-skills` (`addyosmani`), `n8n-mcp-skills` (`czlonkowski`). `env.UV_PYTHON=3.13`: o graphify roda via `uvx` e uma dependência (`tree-sitter`) não tem pacote pronto pro Python 3.15, que o uv escolhe por padrão.
+- **`.claude/skills/find-skills`** + `skills-lock.json`: skill da `vercel-labs/skills` (não existe como plugin), instalada com `npx skills`.
+- **Na máquina (usuário inteiro)**: `agent-browser` (npm global), `ffmpeg`, `bun` e `jq` (winget), Python 3.13 (uv), launcher do `claude-mem`. Telemetria do claude-mem desligada.
+
+**Testado**: sessão `claude -p` no projeto carregou os 12 plugins e a `find-skills`, sem erro de plugin; graphify conectou; agent-browser abriu `/login`. **Falta**: login do context7 no navegador; login do Claude Code no terminal (o claude-mem não achou login e não gera memórias sem ele).
+
+**Node atualizado (mesmo dia, a pedido do usuário)**: 20.20.2 → 22.24.0 na máquina (winget, `OpenJS.NodeJS.22`), porque o HyperFrames e o `/brag --full` exigem 22.19+. Os containers continuam em `node:20-bookworm-slim`. **Testado no Node 22**: `tsc --noEmit` limpo nos dois, `nest build` e `next build` ok, `bcrypt` e `app.module` carregam (backend não foi iniciado fora do Docker). HyperFrames gerou um MP4 de 3s em 1080p com uma das músicas do `/brag`; o `/brag --full` completo não foi rodado.
+
+### Skills de vídeo e Reels de apresentação (2026-12-26)
+
+Pedido do usuário: instalar remotion, onetake, collage broll e lemo opuscar, e fazer um Reels de 30s apresentando o Maré.
+
+- **Instaladas no projeto**: `remotion-*` (`remotion-dev/skills`), `onetake` (`feitangyuan/onetake`) e `gbro-collage-broll` (`pyang5166`) em `.claude/skills/`; `lemo-opuscar` (`lemomo-ai`) como plugin em `.claude/settings.json`. Uma sessão nova carregou as quatro sem erro. Licenças: `onetake` é só para uso não comercial e o `lemo-opuscar` tem partes não comerciais (não usar para divulgar o Maré); Remotion é grátis até 3 pessoas na empresa. O collage broll precisa de uma chave paga do Gemini (não configurada). `.claude/skills/onetake/cases/` tem cerca de 120 MB de vídeos de exemplo: não mandar para o git.
+- **Reels**: feito com HyperFrames. Fonte em `marketing/reels-mare-v1/` (`index.html` + `assets/`), 1080x1920, 30s. Narração com Kokoro (voz `pf_dora`, gerada localmente), legenda palavra por palavra e telas recriadas com dados fictícios. Música de Sascha Ende (ende.app), CC BY 4.0: o crédito é obrigatório no post. Para renderizar de novo: `npx hyperframes render --workers 1` dentro da pasta.
+- **Reels, versão 2 (mesmo dia)**: pedido de voz masculina e visual mais rico. Fonte em `marketing/reels-mare-v2/`; a versão 1 ficou em `marketing/reels-mare-v1/`. Mesmo roteiro e 30s. Narração com Supertonic 3 (voz `M2`, local, modelo OpenRAIL-M: uso comercial permitido, mas pede avisar que o áudio foi gerado por IA). Tempos das palavras em `assets/voz.js`; as animações e a legenda usam esses tempos. Visual com telas em 3D, ondas contínuas, movimentos de câmera e efeitos sonoros próprios.
