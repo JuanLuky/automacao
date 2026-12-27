@@ -997,12 +997,22 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               ) : (
                 <div
                   className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-[0.875rem] leading-relaxed ${
-                    estiloAtendente
-                      ? "bg-tide-500 text-abyss-900"
-                      : "border border-app bg-raised text-primary"
+                    m.apagado_em && m.origem === "cliente"
+                      ? "border border-alert/50 bg-alert/10 text-primary"
+                      : estiloAtendente
+                        ? "bg-tide-500 text-abyss-900"
+                        : "border border-app bg-raised text-primary"
                   }`}
                 >
-                  {m.apagado_em ? (
+                  {/* Cliente apagou no WhatsApp: o painel continua mostrando o
+                      conteúdo (o texto fica no banco), em vermelho, pra equipe
+                      saber o que tinha sido mandado antes de decidir se segue. */}
+                  {m.apagado_em && m.origem === "cliente" && (
+                    <p className="mb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-alert">
+                      Apagada pelo cliente
+                    </p>
+                  )}
+                  {m.apagado_em && m.origem !== "cliente" ? (
                     <p
                       className={`italic ${
                         estiloAtendente ? "text-abyss-900/70" : "text-muted"
@@ -1022,7 +1032,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                   )}
                   <p
                     className={`mt-1 text-[0.6875rem] ${
-                      estiloAtendente
+                      estiloAtendente && !(m.apagado_em && m.origem === "cliente")
                         ? "text-abyss-900/60"
                         : "text-muted"
                     }`}
