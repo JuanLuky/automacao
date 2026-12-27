@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { AlertCircle, Camera, CheckCircle2, Loader2, Trash2 } from "lucide-react";
+import { AvisosCard } from "@/components/perfil/AvisosCard";
 import { Button } from "@/components/ui/Button";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import { FotoUsuario } from "@/components/ui/FotoUsuario";
@@ -175,6 +176,8 @@ export default function MeuPerfilPage() {
           </p>
         </div>
       )}
+
+      <AvisosCard />
 
       <ConfirmModal
         open={confirmandoRemocao}
