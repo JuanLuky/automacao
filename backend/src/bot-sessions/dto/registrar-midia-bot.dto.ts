@@ -22,4 +22,8 @@ export class RegistrarMidiaBotDto {
   @IsOptional()
   @IsString()
   midia_nome_arquivo?: string;
+
+  @IsOptional()
+  @IsString()
+  evolution_message_id?: string;
 }

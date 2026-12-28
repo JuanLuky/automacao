@@ -58,6 +58,8 @@ export class BotSession {
     midia_path?: string;
     midia_mimetype?: string;
     midia_nome_arquivo?: string | null;
+    evolution_message_id?: string;
+    apagado_em?: string;
   }>;
 
   @CreateDateColumn({ type: 'timestamptz' })

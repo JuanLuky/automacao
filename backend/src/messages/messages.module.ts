@@ -9,12 +9,14 @@ import { MessagesEvolutionController } from './messages-evolution.controller';
 import { WebsocketModule } from '../websocket/websocket.module';
 import { EvolutionModule } from '../integrations/evolution/evolution.module';
 import { MediaStorageService } from './media-storage.service';
+import { BotSessionsModule } from '../bot-sessions/bot-sessions.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Message, Conversation, User]),
     WebsocketModule,
     EvolutionModule,
+    BotSessionsModule,
   ],
   controllers: [MessagesController, MessagesEvolutionController],
   providers: [MessagesService, MediaStorageService],

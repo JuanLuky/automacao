@@ -128,6 +128,7 @@ export class ConversationsController {
     @Param('telefone') telefone: string,
     @Query('texto') texto: string | undefined,
     @Query('nome') nome: string | undefined,
+    @Query('mensagem_id') mensagemId: string | undefined,
     @Req() req: any,
   ) {
     // req.user só existe se autenticou com JWT; via x-n8n-api-key vem
@@ -137,6 +138,7 @@ export class ConversationsController {
       texto,
       nome,
       req.user,
+      mensagemId,
     );
   }
 

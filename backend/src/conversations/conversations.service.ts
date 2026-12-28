@@ -47,6 +47,20 @@ function fimDoDiaLocal(dataIso: string): Date {
 // mercado do produto hoje, e sem DDI a Evolution API rejeita. Com 12+
 // dígitos presume que o DDI já veio e não mexe. O julgamento final de
 // "esse número existe?" é da Evolution API, não daqui.
+// mensagem_inicial pode juntar várias mensagens do debounce do n8n com \n —
+// já estão todas no histórico do bot, então não duplica.
+function terminaCom(historico: BotSessionMensagem[], texto: string): boolean {
+  const linhas = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
+  const doCliente = historico
+    .filter((m) => m.origem !== 'bot')
+    .flatMap((m) => linhas(m.texto ?? ''));
+  const procuradas = linhas(texto);
+  return (
+    procuradas.length > 0 &&
+    doCliente.slice(-procuradas.length).join('\n') === procuradas.join('\n')
+  );
+}
+
 function normalizarTelefoneDigitado(entrada: string): string {
   const digitos = entrada.replace(/\D/g, '');
   if (digitos.length === 10 || digitos.length === 11) {
@@ -309,6 +323,7 @@ export class ConversationsService {
     texto?: string,
     nome?: string,
     usuario?: UsuarioAutenticado,
+    evolutionMessageId?: string,
   ): Promise<Conversation> {
     const conversa = await this.conversationsRepository
       .createQueryBuilder('conversation')
@@ -328,7 +343,7 @@ export class ConversationsService {
       // quando não há atendimento aberto — ou seja, exatamente quando ele
       // vai responder com o menu de setores. É o gancho perfeito pra saber
       // quem está preso no bot sem precisar mudar o fluxo do n8n.
-      await this.botSessionsService.registrarTentativa(telefone, texto, nome);
+      await this.botSessionsService.registrarTentativa(telefone, texto, nome, evolutionMessageId);
       throw new NotFoundException('Nenhuma conversa ativa para esse telefone.');
     }
 
@@ -373,8 +388,7 @@ export class ConversationsService {
     // ali. Só insere separado se não bater (ex: chamada sem passar pelo
     // fluxo normal de bot-session, ou telefone de grupo, que nunca gera
     // sessão de bot).
-    const ultimoDoHistorico = historico.at(-1)?.texto?.trim();
-    if (dto.mensagem_inicial && dto.mensagem_inicial.trim() !== ultimoDoHistorico) {
+    if (dto.mensagem_inicial && !terminaCom(historico, dto.mensagem_inicial)) {
       await this.messagesRepository.save(
         this.messagesRepository.create({
           conversation_id: salva.id,
@@ -439,6 +453,8 @@ export class ConversationsService {
           midia_path: item.midia_path ?? null,
           midia_mimetype: item.midia_mimetype ?? null,
           midia_nome_arquivo: item.midia_nome_arquivo ?? null,
+          evolution_message_id: item.evolution_message_id ?? null,
+          apagado_em: item.apagado_em ? new Date(item.apagado_em) : null,
         }),
       );
       // save() já grava com criado_em = agora (via @CreateDateColumn) —

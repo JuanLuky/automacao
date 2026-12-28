@@ -25,6 +25,10 @@ export interface BotSessionMensagem {
   midia_path?: string;
   midia_mimetype?: string;
   midia_nome_arquivo?: string | null;
+  // id da mensagem no WhatsApp — é por ele que o apagamento do cliente
+  // (DELETE /messages/evolution/:id) acha a mensagem antes da conversa nascer.
+  evolution_message_id?: string;
+  apagado_em?: string;
 }
 
 @Injectable()
@@ -49,6 +53,7 @@ export class BotSessionsService {
     telefone: string,
     texto?: string,
     nome?: string,
+    evolutionMessageId?: string,
   ): Promise<void> {
     // Grupo não entra no menu de setores (ver "Grupos" no CLAUDE.md), então
     // também não vira sessão de bot.
@@ -75,7 +80,12 @@ export class BotSessionsService {
     }
 
     const novaMensagem = JSON.stringify([
-      { texto: textoLimpo, criado_em: new Date().toISOString(), origem: 'cliente' },
+      {
+        texto: textoLimpo,
+        criado_em: new Date().toISOString(),
+        origem: 'cliente',
+        evolution_message_id: evolutionMessageId || undefined,
+      },
     ]);
     await this.repo.query(
       `INSERT INTO bot_sessions (telefone, nome, mensagens) VALUES ($1, $2, $3::jsonb)
@@ -108,6 +118,7 @@ export class BotSessionsService {
       midia_base64: string;
       midia_mimetype: string;
       midia_nome_arquivo?: string | null;
+      evolution_message_id?: string;
     },
   ): Promise<void> {
     // Mesma exclusão de grupo de registrarTentativa (grupo não passa pelo
@@ -131,6 +142,7 @@ export class BotSessionsService {
         midia_path: salvo.path,
         midia_mimetype: dados.midia_mimetype,
         midia_nome_arquivo: dados.midia_nome_arquivo ?? null,
+        evolution_message_id: dados.evolution_message_id || undefined,
       },
     ]);
     await this.repo.query(
@@ -168,6 +180,27 @@ export class BotSessionsService {
       [telefone, novaMensagem],
     );
     this.eventsGateway.emitBotSessionAtualizada();
+  }
+
+  // Cliente apagou no WhatsApp uma mensagem que ainda está na sessão do bot
+  // (antes de a conversa nascer). Marca apagado_em no item, sem perder o
+  // conteúdo — mesmo comportamento de Message.apagado_em.
+  async marcarApagada(evolutionMessageId: string): Promise<boolean> {
+    const [, afetadas]: [unknown, number] = await this.repo.query(
+      `UPDATE bot_sessions
+       SET mensagens = (
+         SELECT jsonb_agg(
+           CASE WHEN item->>'evolution_message_id' = $1
+                THEN jsonb_build_object('apagado_em', $2::text) || item
+                ELSE item END
+           ORDER BY ordem)
+         FROM jsonb_array_elements(mensagens) WITH ORDINALITY AS t(item, ordem))
+       WHERE mensagens @> jsonb_build_array(jsonb_build_object('evolution_message_id', $1::text))`,
+      [evolutionMessageId, new Date().toISOString()],
+    );
+    if (!afetadas) return false;
+    this.eventsGateway.emitBotSessionAtualizada();
+    return true;
   }
 
   async listar(
