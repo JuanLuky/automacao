@@ -41,12 +41,6 @@ function fimDoDiaLocal(dataIso: string): Date {
   return new Date(ano, mes - 1, dia, 23, 59, 59, 999);
 }
 
-// Telefone digitado à mão vem de tudo quanto é jeito: "(98) 99123-4567",
-// "98991234567", "5598991234567". Tira tudo que não é dígito e assume
-// Brasil quando veio só DDD + número (10 ou 11 dígitos) — é o único
-// mercado do produto hoje, e sem DDI a Evolution API rejeita. Com 12+
-// dígitos presume que o DDI já veio e não mexe. O julgamento final de
-// "esse número existe?" é da Evolution API, não daqui.
 // mensagem_inicial pode juntar várias mensagens do debounce do n8n com \n —
 // já estão todas no histórico do bot, então não duplica.
 function terminaCom(historico: BotSessionMensagem[], texto: string): boolean {
@@ -61,6 +55,12 @@ function terminaCom(historico: BotSessionMensagem[], texto: string): boolean {
   );
 }
 
+// Telefone digitado à mão vem de tudo quanto é jeito: "(98) 99123-4567",
+// "98991234567", "5598991234567". Tira tudo que não é dígito e assume
+// Brasil quando veio só DDD + número (10 ou 11 dígitos) — é o único
+// mercado do produto hoje, e sem DDI a Evolution API rejeita. Com 12+
+// dígitos presume que o DDI já veio e não mexe. O julgamento final de
+// "esse número existe?" é da Evolution API, não daqui.
 function normalizarTelefoneDigitado(entrada: string): string {
   const digitos = entrada.replace(/\D/g, '');
   if (digitos.length === 10 || digitos.length === 11) {

@@ -760,7 +760,12 @@ export default function AtendimentosPage() {
                           {b.tentativas > 1 && ` · ${b.tentativas} mensagens sem escolher setor`}
                         </p>
                         {b.mensagens.length > 0 && (
-                          <p className="mt-0.5 truncate text-[0.8125rem] text-muted">
+                          <p
+                            className={`mt-0.5 truncate text-[0.8125rem] ${
+                              b.mensagens[b.mensagens.length - 1].apagado_em ? "text-alert" : "text-muted"
+                            }`}
+                          >
+                            {b.mensagens[b.mensagens.length - 1].apagado_em && "Apagada: "}
                             &ldquo;{b.mensagens[b.mensagens.length - 1].texto}&rdquo;
                           </p>
                         )}

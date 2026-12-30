@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
+import { AvisoApagada, ESTILO_APAGADA } from "@/components/ui/AvisoApagada";
 import { getMessages, normalizeError } from "@/lib/api";
 import { ehAvisoAdministrativo } from "@/lib/messages";
 import { formatDateTime } from "@/lib/time";
@@ -101,6 +102,7 @@ export function ConversaPreviewPopover({
           mensagens.map((m) => {
             const mensagemBot = m.origem === "sistema" && !ehAvisoAdministrativo(m.mensagem);
             const estiloAtendente = m.origem === "atendente" || mensagemBot;
+            const apagadaPeloCliente = Boolean(m.apagado_em) && m.origem === "cliente";
 
             return m.origem === "sistema" && !mensagemBot ? (
               <div key={m.id} className="flex justify-center">
@@ -115,11 +117,14 @@ export function ConversaPreviewPopover({
               >
                 <div
                   className={`max-w-[85%] rounded-xl px-3 py-1.5 text-[0.75rem] leading-snug ${
-                    estiloAtendente
-                      ? "bg-tide-500 text-abyss-900"
-                      : "border border-app bg-sunken text-primary"
+                    apagadaPeloCliente
+                      ? ESTILO_APAGADA
+                      : estiloAtendente
+                        ? "bg-tide-500 text-abyss-900"
+                        : "border border-app bg-sunken text-primary"
                   }`}
                 >
+                  {apagadaPeloCliente && <AvisoApagada />}
                   {m.mensagem || <span className="italic opacity-70">[mídia]</span>}
                 </div>
                 <p className="mt-0.5 px-1 text-[0.625rem] text-muted">

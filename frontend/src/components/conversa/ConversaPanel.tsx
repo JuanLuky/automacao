@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { AvisoApagada, ESTILO_APAGADA } from "@/components/ui/AvisoApagada";
 import { FotoUsuario } from "@/components/ui/FotoUsuario";
 import { Button } from "@/components/ui/Button";
 import { ClientTagsPicker } from "@/components/ui/ClientTagsPicker";
@@ -998,7 +999,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                 <div
                   className={`max-w-[75%] rounded-2xl px-4 py-2.5 text-[0.875rem] leading-relaxed ${
                     m.apagado_em && m.origem === "cliente"
-                      ? "border border-alert/50 bg-alert/10 text-primary"
+                      ? ESTILO_APAGADA
                       : estiloAtendente
                         ? "bg-tide-500 text-abyss-900"
                         : "border border-app bg-raised text-primary"
@@ -1008,9 +1009,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                       conteúdo (o texto fica no banco), em vermelho, pra equipe
                       saber o que tinha sido mandado antes de decidir se segue. */}
                   {m.apagado_em && m.origem === "cliente" && (
-                    <p className="mb-1 text-[0.6875rem] font-semibold uppercase tracking-wide text-alert">
-                      Apagada pelo cliente
-                    </p>
+                    <AvisoApagada />
                   )}
                   {m.apagado_em && m.origem !== "cliente" ? (
                     <p

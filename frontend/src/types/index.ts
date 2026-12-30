@@ -402,7 +402,13 @@ export interface BotSession {
   tentativas: number;
   /** O que a pessoa foi escrevendo enquanto presa no menu, em ordem —
    * intercalado com o menu (re)enviado pelo bot ("origem": "bot"). */
-  mensagens: Array<{ texto: string; criado_em: string; origem?: "cliente" | "bot" }>;
+  mensagens: Array<{
+    texto: string;
+    criado_em: string;
+    origem?: "cliente" | "bot";
+    /** Cliente apagou no WhatsApp antes de escolher o setor. */
+    apagado_em?: string;
+  }>;
   criado_em: string;
   atualizado_em: string;
 }

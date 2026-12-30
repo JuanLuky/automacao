@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Bot, MessageCirclePlus, Phone, X } from "lucide-react";
+import { AvisoApagada, ESTILO_APAGADA } from "./AvisoApagada";
 import { Button } from "./Button";
 import { formatDateTime } from "@/lib/time";
 import type { BotSession } from "@/types";
@@ -99,8 +100,11 @@ export function BotSessionModal({ sessao, onClose, onAtender }: BotSessionModalP
               ) : (
                 <div
                   key={i}
-                  className="max-w-[85%] rounded-xl rounded-bl-sm bg-raised px-3 py-2 shadow-sm"
+                  className={`max-w-[85%] rounded-xl rounded-bl-sm px-3 py-2 shadow-sm ${
+                    m.apagado_em ? ESTILO_APAGADA : "bg-raised"
+                  }`}
                 >
+                  {m.apagado_em && <AvisoApagada />}
                   <p className="whitespace-pre-wrap text-[0.8125rem] leading-snug text-primary">
                     {m.texto}
                   </p>

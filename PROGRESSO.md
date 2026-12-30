@@ -899,7 +899,6 @@ Pedido do usuário: atender empresas pequenas (ex.: clínica de estética que at
 
 **Testado**: `tsc --noEmit` limpo nos dois, `next build` ok, `avaliarEntrada` com repositório simulado (menu, escolha válida, número fora da lista, modo único com e sem nome, setor inválido no salvar). **Não testado** com WhatsApp real nem no navegador.
 
-<<<<<<< HEAD
 ### Skills, plugins e MCPs do Claude Code no projeto (2026-12-26)
 
 Pedido do usuário. Nada do Maré (código, containers, `.env`) mudou; é só ferramenta de desenvolvimento.
@@ -919,7 +918,7 @@ Pedido do usuário: instalar remotion, onetake, collage broll e lemo opuscar, e 
 - **Instaladas no projeto**: `remotion-*` (`remotion-dev/skills`), `onetake` (`feitangyuan/onetake`) e `gbro-collage-broll` (`pyang5166`) em `.claude/skills/`; `lemo-opuscar` (`lemomo-ai`) como plugin em `.claude/settings.json`. Uma sessão nova carregou as quatro sem erro. Licenças: `onetake` é só para uso não comercial e o `lemo-opuscar` tem partes não comerciais (não usar para divulgar o Maré); Remotion é grátis até 3 pessoas na empresa. O collage broll precisa de uma chave paga do Gemini (não configurada). `.claude/skills/onetake/cases/` tem cerca de 120 MB de vídeos de exemplo: não mandar para o git.
 - **Reels**: feito com HyperFrames. Fonte em `marketing/reels-mare-v1/` (`index.html` + `assets/`), 1080x1920, 30s. Narração com Kokoro (voz `pf_dora`, gerada localmente), legenda palavra por palavra e telas recriadas com dados fictícios. Música de Sascha Ende (ende.app), CC BY 4.0: o crédito é obrigatório no post. Para renderizar de novo: `npx hyperframes render --workers 1` dentro da pasta.
 - **Reels, versão 2 (mesmo dia)**: pedido de voz masculina e visual mais rico. Fonte em `marketing/reels-mare-v2/`; a versão 1 ficou em `marketing/reels-mare-v1/`. Mesmo roteiro e 30s. Narração com Supertonic 3 (voz `M2`, local, modelo OpenRAIL-M: uso comercial permitido, mas pede avisar que o áudio foi gerado por IA). Tempos das palavras em `assets/voz.js`; as animações e a legenda usam esses tempos. Visual com telas em 3D, ondas contínuas, movimentos de câmera e efeitos sonoros próprios.
-=======
+
 ### Foto de perfil do usuário no painel (2026-12-27)
 
 Pedido: cada usuário poder colocar a própria foto, só para o painel ficar mais bonito, sem poder mudar nome ou dados. A foto é **só interna**: nada vai para a Evolution, e no WhatsApp o cliente continua vendo a foto da empresa.
@@ -938,4 +937,29 @@ Pedido: inativar alguém precisa valer na hora (antes o token seguia valendo at�
 - **Senha:** `PUT /auth/senha { senha_atual, nova_senha }`, mínimo de 8 caracteres e máximo de 72 bytes (limite do bcrypt), 5 tentativas por minuto por usuário (`SenhaThrottlerGuard`). Senha atual errada dá 400, não 401, porque 401 desloga. Derruba as outras sessões e devolve um token novo. O reset pelo admin também derruba as sessões da pessoa.
 
 Testado no navegador (dois usuários, várias abas, dois aparelhos, celular) contra um banco de teste; tsc e build dos dois lados ok. O som e a notificação foram conferidos por simulação (o navegador de teste não tem áudio nem sistema de notificação). **Não testado** com WhatsApp real.
->>>>>>> ba657411c03c234dd86690fbf82be93f6f1a83d4
+
+### Marcadores de conflito removidos do PROGRESSO.md (2026-12-28)
+
+O merge `ed3206e` deixou `<<<<<<<`/`=======`/`>>>>>>>` neste arquivo, entre as seções de skills (26/12) e as de foto/acesso (27/12). Os dois lados eram entradas diferentes, então ficaram as duas; só os marcadores saíram.
+
+### WhatsApp conectado, n8n arrumado e mensagem apagada pelo cliente em vermelho (2026-12-27)
+
+- **Instância criada no notebook**: `atendimento-empresa` (Baileys) via `POST /instance/create`, com webhook por instância em `http://n8n:5678/webhook/whatsapp`, eventos `MESSAGES_UPSERT`, `MESSAGES_EDITED`, `MESSAGES_DELETE` (`MESSAGES_UPDATE` fica desligado: é só status de entregue/lido, o fluxo não usa). QR lido pelo usuário no painel, estado `open`.
+- **n8n**: conta de dono criada pelo usuário (o `N8N_USER`/`N8N_PASSWORD` do `.env` não serve de login na versão atual). Credencial SMTP `SMTP (CONFIGURAR - alerta)` preenchida pelo próprio usuário com senha de app do Gmail (nunca digitada pelo Claude). Os 52 nós do fluxo foram reposicionados em colunas pela ordem de execução (só `position`; nada de parâmetro/conexão), no banco do n8n e no `fluxo-completo-com-backend.json`. Cuidado: o editor do n8n aberto salva rascunho automático e pode sobrescrever — recarregar (F5) sem salvar depois de mexer pelo banco.
+- **Mensagem apagada (`90f5aa1`)**: quando o **cliente** apaga no WhatsApp, o painel mostra o conteúdo original numa caixa vermelha com "Apagada pelo cliente" (o texto sempre ficou no banco, só era escondido). Mensagem apagada pelo atendente continua como "Mensagem apagada", sem conteúdo.
+- **Ambiente do notebook**: Node atualizado de 22.24 para 24.22.3 LTS (winget `OpenJS.NodeJS.24`, por cima); plugin `context-mode` instalado (escopo user) para economizar contexto.
+- **Pendências**: testar edição/apagamento com WhatsApp real; e-mail de alerta só é exercitado quando a instância cai; VPS (ver `DEPLOY-VARIAS-EMPRESAS.md` no branch `feat/varias-empresas-vps`) quando o usuário comprar.
+
+### Mensagem apagada antes de escolher o setor (2026-12-28)
+
+Problema: a primeira mensagem do cliente ia para `bot_sessions` sem o id do WhatsApp. Se ele a apagasse, `DELETE /messages/evolution/:id` dava 404 e o painel não mudava.
+
+- **Backend:** os itens de `bot_sessions.mensagens` guardam `evolution_message_id` e `apagado_em` (jsonb, sem migration). `GET /conversations/by-phone/:telefone` aceita `mensagem_id`, e `midia-recebida` aceita `evolution_message_id`. Sem `Message` com aquele id, `apagarPorEvolutionId` tenta `BotSessionsService.marcarApagada` e devolve `{ apagada_no_bot: true }` (só pelo n8n, não por usuário do painel). Os dois campos passam para `Message` quando a conversa nasce.
+- **Duplicação corrigida:** mensagens em sequência chegam juntas (debounce, com `\n`) em `mensagem_inicial`; `terminaCom` compara as linhas com o fim do histórico do bot e não grava uma cópia.
+- **Painel:** `components/ui/AvisoApagada.tsx` (caixa vermelha e aviso) usado na conversa, na prévia e no modal da aba Bot. A lista da aba Bot marca "Apagada:" só quando a **última** mensagem é a apagada; se o menu veio depois, o aviso aparece ao abrir.
+- **n8n:** 3 parâmetros alterados ("Verificar Conversa Ativa", "Montar Mídia do Bot", "Registrar Mídia no Bot Session"), no JSON do repositório e no banco do n8n (rascunho e versão publicada).
+- **Docs:** `ROTEIRO-VPS.md` novo.
+
+Testado: tsc dos dois lados e build das imagens; com telefone fictício direto no backend, apagar devolve 200 e marca só a mensagem certa, id inexistente dá 404 e sem chave dá 401. **Não testado:** WhatsApp real, o fluxo do n8n de ponta a ponta, mídia, a conversa nascendo com mensagem apagada, `terminaCom` e o visual no navegador.
+
+**Atualização (2026-12-29):** o usuário informou que testou tudo e está funcionando; os itens "não testado" acima e a pendência de testar edição/apagamento com WhatsApp real ficam encerrados. Próximo passo: VPS (`ROTEIRO-VPS.md`), quando for comprada.

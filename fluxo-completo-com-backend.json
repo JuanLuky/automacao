@@ -28,7 +28,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ \"http://host.docker.internal:3000/conversations/by-phone/\" + $json.telefone + \"?texto=\" + encodeURIComponent($json.tipo === 'texto' ? ($json.texto || '') : '') + \"&nome=\" + encodeURIComponent($json.nome || '') }}",
+        "url": "={{ \"http://host.docker.internal:3000/conversations/by-phone/\" + $json.telefone + \"?texto=\" + encodeURIComponent($json.tipo === 'texto' ? ($json.texto || '') : '') + \"&nome=\" + encodeURIComponent($json.nome || '') + \"&mensagem_id=\" + encodeURIComponent($json.wa_message_id || '') }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -207,7 +207,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const original = $('Extrair Dados da Mensagem').item.json;\nconst resultado = $json; // resposta de \"Buscar Mídia (Bot)\": mediaType, fileName, size, mimetype, base64\n\n// Contraparte de \"Montar Mensagem de Mídia\" pro caso em que ainda não\n// existe Conversation (pessoa presa no menu) — vai pra\n// POST /bot-sessions/:telefone/midia-recebida em vez de\n// /conversations/:id/messages (ver BotSessionsService.registrarMidia).\nreturn [\n  {\n    json: {\n      telefone: original.telefone,\n      nome: original.nome,\n      texto: original.texto,\n      tipo: original.tipo,\n      midia_base64: resultado.base64,\n      midia_mimetype: resultado.mimetype,\n      midia_nome_arquivo: resultado.fileName || null,\n    },\n  },\n];\n"
+        "jsCode": "const original = $('Extrair Dados da Mensagem').item.json;\nconst resultado = $json; // resposta de \"Buscar Mídia (Bot)\": mediaType, fileName, size, mimetype, base64\n\n// Contraparte de \"Montar Mensagem de Mídia\" pro caso em que ainda não\n// existe Conversation (pessoa presa no menu) — vai pra\n// POST /bot-sessions/:telefone/midia-recebida em vez de\n// /conversations/:id/messages (ver BotSessionsService.registrarMidia).\nreturn [\n  {\n    json: {\n      telefone: original.telefone,\n      nome: original.nome,\n      texto: original.texto,\n      tipo: original.tipo,\n      midia_base64: resultado.base64,\n      midia_mimetype: resultado.mimetype,\n      midia_nome_arquivo: resultado.fileName || null,\n      evolution_message_id: original.wa_message_id || undefined,\n    },\n  },\n];\n"
       },
       "name": "Montar Mídia do Bot",
       "type": "n8n-nodes-base.code",
@@ -228,7 +228,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { \"texto\": $json.texto, \"nome\": $json.nome, \"tipo\": $json.tipo, \"midia_base64\": $json.midia_base64, \"midia_mimetype\": $json.midia_mimetype, \"midia_nome_arquivo\": $json.midia_nome_arquivo } }}",
+        "jsonBody": "={{ { \"texto\": $json.texto, \"nome\": $json.nome, \"tipo\": $json.tipo, \"midia_base64\": $json.midia_base64, \"midia_mimetype\": $json.midia_mimetype, \"midia_nome_arquivo\": $json.midia_nome_arquivo, \"evolution_message_id\": $json.evolution_message_id } }}",
         "options": {}
       },
       "name": "Registrar Mídia no Bot Session",

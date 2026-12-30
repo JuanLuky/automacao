@@ -12,7 +12,7 @@ import { MediaStorageService } from '../messages/media-storage.service';
   // MediaStorageService também é provider de MessagesModule — é uma classe
   // sem estado (só lê/escreve em disco), então declarar aqui de novo evita
   // importar MessagesModule inteiro só por causa disso (e um ciclo de
-  // módulos: MessagesModule não depende de BotSessionsModule).
+  // módulos: MessagesModule importa BotSessionsModule).
   providers: [BotSessionsService, MediaStorageService],
   // Exportado porque ConversationsService registra/encerra sessão de bot
   // no mesmo ponto em que resolve o atendimento ativo de um telefone.

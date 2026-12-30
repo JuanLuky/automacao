@@ -14,6 +14,7 @@ import { CreateMessageDto } from "./dto/create-message.dto";
 import { EventsGateway } from "../websocket/events.gateway";
 import { EvolutionService } from "../integrations/evolution/evolution.service";
 import { MediaStorageService } from "./media-storage.service";
+import { BotSessionsService } from "../bot-sessions/bot-sessions.service";
 import { User, UserRole } from "../users/entities/user.entity";
 import {
   UsuarioAutenticado,
@@ -136,6 +137,7 @@ export class MessagesService {
     private readonly eventsGateway: EventsGateway,
     private readonly evolutionService: EvolutionService,
     private readonly mediaStorage: MediaStorageService,
+    private readonly botSessionsService: BotSessionsService,
   ) {}
 
   // Carrega a conversa e garante que o usuário do painel pode acessá-la
@@ -716,12 +718,20 @@ export class MessagesService {
   async apagarPorEvolutionId(
     evolutionMessageId: string,
     usuario?: UsuarioAutenticado,
-  ): Promise<MessageSemSenha> {
+  ): Promise<MessageSemSenha | { apagada_no_bot: true }> {
     const mensagem = await this.messagesRepository.findOne({
       where: { evolution_message_id: evolutionMessageId },
       relations: ["atendente", "atendente.departamento"],
     });
     if (!mensagem) {
+      // Ainda sem conversa: a mensagem está na sessão do bot. Só pelo n8n
+      // (sem usuario) — quem apaga ali é o cliente, não a equipe.
+      if (
+        !usuario &&
+        (await this.botSessionsService.marcarApagada(evolutionMessageId))
+      ) {
+        return { apagada_no_bot: true };
+      }
       throw new NotFoundException(
         "Nenhuma mensagem encontrada para esse evolution_message_id.",
       );
