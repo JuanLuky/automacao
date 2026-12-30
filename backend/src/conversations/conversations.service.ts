@@ -650,10 +650,21 @@ export class ConversationsService {
       );
     }
 
-    conversa.status = ConversationStatus.EM_ATENDIMENTO;
-    conversa.atendente_id = usuario.id;
+    // A condição vai no próprio UPDATE: entre a leitura acima e a gravação,
+    // outro atendente pode ter assumido.
+    const dados = {
+      status: ConversationStatus.EM_ATENDIMENTO,
+      atendente_id: usuario.id,
+    };
+    const { affected } = await this.conversationsRepository.update(
+      { id, status: ConversationStatus.AGUARDANDO },
+      dados,
+    );
+    if (!affected) {
+      throw new BadRequestException('Outro atendente já assumiu esta conversa.');
+    }
 
-    const atualizada = await this.conversationsRepository.save(conversa);
+    const atualizada = Object.assign(conversa, dados);
     this.eventsGateway.emitConversaAtualizada(atualizada);
     return atualizada;
   }
