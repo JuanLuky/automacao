@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -11,6 +12,13 @@ import { User } from '../../users/entities/user.entity';
 import { ConversationStatus } from '../enums/conversation-status.enum';
 import { ConversationTipo } from '../enums/conversation-tipo.enum';
 
+export const UQ_TELEFONE_ABERTA = 'UQ_conversations_telefone_aberta';
+
+// No máximo uma conversa em aberto por telefone (ou grupo).
+@Index(UQ_TELEFONE_ABERTA, ['telefone'], {
+  unique: true,
+  where: `"status" <> 'finalizado'`,
+})
 @Entity('conversations')
 export class Conversation {
   @PrimaryGeneratedColumn('uuid')

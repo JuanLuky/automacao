@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -23,6 +24,7 @@ export enum MessageTipo {
   VIDEO = 'video',
 }
 
+@Index('IDX_messages_conversation_criado_em', ['conversation_id', 'criado_em'])
 @Entity('messages')
 export class Message {
   @PrimaryGeneratedColumn('uuid')

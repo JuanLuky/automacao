@@ -5,8 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { Conversation } from './entities/conversation.entity';
+import { QueryFailedError, Repository } from 'typeorm';
+import {
+  Conversation,
+  UQ_TELEFONE_ABERTA,
+} from './entities/conversation.entity';
 import { ConversationStatus } from './enums/conversation-status.enum';
 import { ConversationTipo } from './enums/conversation-tipo.enum';
 import { CreateConversationDto } from './dto/create-conversation.dto';
@@ -89,6 +92,8 @@ export type ConversationComPreview = Conversation & {
     criado_em: Date;
   } | null;
 };
+
+const JA_EXISTE_ABERTA = 'Já existe uma conversa em aberto para esse telefone.';
 
 @Injectable()
 export class ConversationsService {
@@ -325,14 +330,7 @@ export class ConversationsService {
     usuario?: UsuarioAutenticado,
     evolutionMessageId?: string,
   ): Promise<Conversation> {
-    const conversa = await this.conversationsRepository
-      .createQueryBuilder('conversation')
-      .where('conversation.telefone = :telefone', { telefone })
-      .andWhere('conversation.status != :status', {
-        status: ConversationStatus.FINALIZADO,
-      })
-      .orderBy('conversation.criado_em', 'DESC')
-      .getOne();
+    const conversa = await this.buscarAberta(telefone);
 
     if (conversa && usuario && !podeAcessarConversa(usuario, conversa)) {
       throw new NotFoundException('Nenhuma conversa ativa para esse telefone.');
@@ -373,7 +371,16 @@ export class ConversationsService {
       status: ConversationStatus.AGUARDANDO,
     });
 
-    const salva = await this.conversationsRepository.save(conversa);
+    const nova = await this.salvarSeUnica(conversa);
+    if (!nova && usuario) {
+      throw new BadRequestException(JA_EXISTE_ABERTA);
+    }
+    // n8n com duas mensagens quase juntas: segue na conversa que a primeira
+    // abriu, senão a segunda se perderia.
+    const salva = nova ?? (await this.buscarAberta(dto.telefone));
+    if (!salva) {
+      throw new BadRequestException(JA_EXISTE_ABERTA);
+    }
 
     // Escolheu o setor: sai da aba Bot e entra na fila — e o que ela foi
     // escrevendo enquanto presa lá (ver "Aba Bot" no CLAUDE.md) vira
@@ -398,7 +405,11 @@ export class ConversationsService {
       );
     }
 
-    this.eventsGateway.emitNovaConversa(salva);
+    if (nova) {
+      this.eventsGateway.emitNovaConversa(salva);
+    } else {
+      this.eventsGateway.emitConversaAtualizada(salva);
+    }
     return salva;
   }
 
@@ -511,14 +522,7 @@ export class ConversationsService {
     // gravaria a resposta do cliente em só uma delas. Devolve a que já
     // existe, mesmo que seja de outro setor/atendente — o painel avisa em
     // vez de roubar o atendimento de alguém.
-    const emAberto = await this.conversationsRepository
-      .createQueryBuilder('conversation')
-      .where('conversation.telefone = :telefone', { telefone })
-      .andWhere('conversation.status != :status', {
-        status: ConversationStatus.FINALIZADO,
-      })
-      .orderBy('conversation.criado_em', 'DESC')
-      .getOne();
+    const emAberto = await this.buscarAberta(telefone);
 
     if (emAberto) {
       if (!podeAcessarConversa(usuario, emAberto)) {
@@ -531,7 +535,7 @@ export class ConversationsService {
       return { conversa: emAberto, ja_existia: true };
     }
 
-    const conversa = await this.conversationsRepository.save(
+    const conversa = await this.salvarSeUnica(
       this.conversationsRepository.create({
         telefone,
         // undefined (não null) porque Conversation.cliente_nome é tipado
@@ -543,6 +547,9 @@ export class ConversationsService {
         atendente_id: usuario.id,
       }),
     );
+    if (!conversa) {
+      throw new BadRequestException(JA_EXISTE_ABERTA);
+    }
 
     // Vale também pra quem foi puxado da aba Bot por um atendente — o que a
     // pessoa já tinha escrito lá (ver create() acima) vira histórico desta
@@ -881,7 +888,10 @@ export class ConversationsService {
       : ConversationStatus.AGUARDANDO;
     conversa.finalizado_em = null;
 
-    const atualizada = await this.conversationsRepository.save(conversa);
+    const atualizada = await this.salvarSeUnica(conversa);
+    if (!atualizada) {
+      throw new BadRequestException(JA_EXISTE_ABERTA);
+    }
 
     await this.messagesRepository.save(
       this.messagesRepository.create({
@@ -900,6 +910,35 @@ export class ConversationsService {
   private recusarSeGrupo(conversa: Conversation, acao: string): void {
     if (conversa.tipo === ConversationTipo.GRUPO) {
       throw new BadRequestException(`Não é possível ${acao} uma conversa de grupo.`);
+    }
+  }
+
+  private buscarAberta(telefone: string): Promise<Conversation | null> {
+    return this.conversationsRepository
+      .createQueryBuilder('conversation')
+      .where('conversation.telefone = :telefone', { telefone })
+      .andWhere('conversation.status != :status', {
+        status: ConversationStatus.FINALIZADO,
+      })
+      .orderBy('conversation.criado_em', 'DESC')
+      .getOne();
+  }
+
+  // null = o banco recusou porque o telefone já tem conversa em aberto.
+  private async salvarSeUnica(
+    conversa: Conversation,
+  ): Promise<Conversation | null> {
+    try {
+      return await this.conversationsRepository.save(conversa);
+    } catch (erro) {
+      if (
+        erro instanceof QueryFailedError &&
+        (erro.driverError as { constraint?: string }).constraint ===
+          UQ_TELEFONE_ABERTA
+      ) {
+        return null;
+      }
+      throw erro;
     }
   }
 

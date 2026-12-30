@@ -1008,3 +1008,11 @@ Testado: tsc dos dois lados e build das imagens; com telefone fictício direto n
 - **n8n:** 2 nós novos (webhook + e-mail, mesma credencial SMTP e destinatário do alerta existente), no JSON do repositório e publicados.
 - **Testado:** 4 testes (`node --test "evolution/*.test.js"`). Reconexão forçada às 23:10:29; processo novo às 23:12:04, instância `open`, e-mail aceito pelo servidor SMTP. **Não testado:** uma queda espontânea com mensagens presas.
 - **Limites:** só age quando há reconexão; se a Evolution ficar surda sem cair, não percebe. Depois de ler um QR Code novo há um reinício extra, com e-mail.
+
+### Uma conversa aberta por telefone e índices (2026-12-30)
+
+- **Banco:** migration `ConversaAbertaUnicaEIndices`: índice único parcial `UQ_conversations_telefone_aberta` (telefone, só para status diferente de finalizado) e índice de mensagens por conversa e data.
+- **Backend:** na corrida, `create` chamado pelo n8n segue na conversa que já abriu e guarda a mensagem; criar pelo painel, iniciar ou reabrir devolve 400 "Já existe uma conversa em aberto para esse telefone.". Fluxo do n8n sem mudança.
+- **Testado:** 9 testes do backend; no banco local, 6 criações simultâneas de um telefone fictício deram 1 conversa com as 6 mensagens (dados apagados depois). **Não testado:** pelo WhatsApp real.
+- **Limites:** nessa corrida o n8n ainda pode mandar a confirmação do setor mais de uma vez. Num banco que já tenha duplicadas abertas, a migration falha sem alterar nada: finalizar uma delas e rodar de novo.
+- **Achado à parte:** `migration:generate` aponta diferenças antigas entre entidades e banco (`client_tags`, `atendimento_config`, `IDX_messages_evolution_message_id`). Revisar o SQL gerado, porque ele apagaria essas restrições.

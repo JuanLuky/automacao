@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { QueryFailedError } from 'typeorm';
 import { ConversationsService } from './conversations.service';
 import { ConversationStatus } from './enums/conversation-status.enum';
 import { ConversationTipo } from './enums/conversation-tipo.enum';
@@ -66,4 +67,82 @@ test('dois atendentes assumindo ao mesmo tempo: só um consegue', async () => {
 test('assumir recusa conversa que não está aguardando', async () => {
   const { service } = montar(ConversationStatus.FINALIZADO);
   await assert.rejects(service.assumir('c1', atendente('ana')), /aguardando/);
+});
+
+// Banco que já tem uma conversa aberta do telefone e recusa a segunda, como
+// o índice único parcial UQ_conversations_telefone_aberta.
+function montarComAberta() {
+  const aberta: any = { id: 'aberta', telefone: '55', status: 'aguardando' };
+  const mensagens: any[] = [];
+  const eventos: string[] = [];
+  const consulta: any = {
+    where: () => consulta,
+    andWhere: () => consulta,
+    orderBy: () => consulta,
+    getCount: async () => 0,
+    getOne: async () => aberta,
+  };
+  const service: ConversationsService = Object.assign(
+    Object.create(ConversationsService.prototype),
+    {
+      conversationsRepository: {
+        create: (c: any) => c,
+        findOne: async () => ({
+          id: 'antiga',
+          telefone: '55',
+          tipo: ConversationTipo.CLIENTE,
+          departamento_id: 'd1',
+          status: ConversationStatus.FINALIZADO,
+        }),
+        save: async () => {
+          throw new QueryFailedError('INSERT', [], {
+            code: '23505',
+            constraint: 'UQ_conversations_telefone_aberta',
+          } as any);
+        },
+        createQueryBuilder: () => consulta,
+      },
+      messagesRepository: {
+        create: (m: any) => m,
+        save: async (m: any) => mensagens.push(m),
+      },
+      botSessionsService: { consumirHistorico: async () => [] },
+      eventsGateway: {
+        emitNovaConversa: () => eventos.push('nova'),
+        emitConversaAtualizada: () => eventos.push('atualizada'),
+      },
+    },
+  );
+  return { service, mensagens, eventos };
+}
+
+const dtoCriar: any = {
+  telefone: '55',
+  departamento_id: 'd1',
+  mensagem_inicial: 'oi',
+};
+
+test('criar em duplicidade pelo n8n usa a conversa aberta e guarda a mensagem', async () => {
+  const { service, mensagens, eventos } = montarComAberta();
+  const conversa = await service.create(dtoCriar);
+  assert.equal(conversa.id, 'aberta');
+  assert.equal(mensagens[0].conversation_id, 'aberta');
+  assert.equal(mensagens[0].mensagem, 'oi');
+  assert.deepEqual(eventos, ['atualizada']);
+});
+
+test('criar em duplicidade pelo painel recusa sem devolver a conversa', async () => {
+  const { service } = montarComAberta();
+  await assert.rejects(
+    service.create(dtoCriar, atendente('ana')),
+    /Já existe uma conversa em aberto/,
+  );
+});
+
+test('reabrir quando outra conversa abriu no mesmo instante recusa', async () => {
+  const { service } = montarComAberta();
+  await assert.rejects(
+    service.reabrir('antiga', atendente('ana')),
+    /Já existe uma conversa em aberto/,
+  );
 });
