@@ -123,13 +123,15 @@ services:
       LOG_LEVEL: "ERROR,WARN,INFO"
       LOG_COLOR: "false"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      # Além de saúde, reinicia se o WhatsApp reconectou (ver evolution/vigia.js).
+      test: ["CMD", "node", "/vigia.js"]
       interval: 30s
-      timeout: 5s
+      timeout: 15s
       retries: 3
       start_period: 40s
     volumes:
       - evolution_instances:/evolution/instances
+      - ./evolution/vigia.js:/vigia.js:ro
     networks:
       - atendimento-network
 

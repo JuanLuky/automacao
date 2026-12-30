@@ -881,9 +881,45 @@
       "onError": "continueRegularOutput",
       "position": [600, 380],
       "id": "node-register-delete"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evolution-reiniciada",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Webhook - Evolution Reiniciada",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1700
+      ],
+      "id": "node-evolution-reiniciada-webhook",
+      "webhookId": "evolution-reiniciada"
+    },
+    {
+      "parameters": {
+        "fromEmail": "juandev33@gmail.com",
+        "toEmail": "juandev33@gmail.com",
+        "subject": "=🌊 Maré — conexão do WhatsApp reiniciada ({{ $json.body.instance }})",
+        "emailType": "html",
+        "html": "=<div style='font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:auto;color:#18181B;font-size:15px;line-height:1.5'><h2 style='color:#B45309;font-size:18px'>Conexão do WhatsApp reiniciada</h2><p>A instância <strong>{{ $json.body.instance }}</strong> caiu e reconectou às {{ DateTime.fromISO($json.body.reconectou_em).setZone('America/Sao_Paulo').toFormat(\"dd/MM/yyyy HH:mm:ss\") }}. Para não ficar conectada sem receber mensagens, a Evolution foi reiniciada automaticamente.</p><p>Normalmente volta em menos de 1 minuto e não é preciso fazer nada. Se os clientes seguirem sem resposta, confira o WhatsApp no painel.</p></div>",
+        "options": {}
+      },
+      "name": "Enviar E-mail - Evolution Reiniciada",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        250,
+        1700
+      ],
+      "id": "node-evolution-reiniciada-email"
     }
   ],
   "connections": {
+    "Webhook - Evolution Reiniciada": {"main":[[{"node":"Enviar E-mail - Evolution Reiniciada","type":"main","index":0}]]},
     "Webhook - Evolution API": {
       "main": [
         [

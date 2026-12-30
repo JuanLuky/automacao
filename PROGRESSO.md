@@ -993,3 +993,18 @@ Testado: tsc dos dois lados e build das imagens; com telefone fictício direto n
 - `h-dvh` no lugar de `h-screen` no layout do painel: a barra de endereço do navegador do celular não cobre o campo de mensagem.
 - A prévia ao passar o mouse na Fila não abre mais por toque.
 - Conferido com emulação de toque e dados fictícios (320 a 768px); 1366x633 e 1920x945 mantiveram as medidas. **Não testado:** aparelho real, teclado aberto e gravação de áudio. Deitado (740x360) sobram só ~104px para as mensagens.
+
+### Acesso externo religado e WhatsApp "conectado" sem receber (2026-12-29)
+
+- **Acesso externo:** ngrok configurado neste notebook, com o painel da Vercel. Uma variável `CORS_ORIGIN` no terminal vale mais que o `.env` no `docker compose up`; se o painel externo não falar com o backend, remover a variável e recriar o backend.
+- **Problema:** às 22:49 a conexão caiu (`stream errored out`, ack de mídia de status) e reconectou. O estado seguiu `open`, mas mensagens de clientes de 22:53 e 22:54 não entraram.
+- **Solução:** `docker compose restart evolution-api`. As mensagens presas entraram e o fluxo respondeu às 22:56.
+- **Pendência:** causa na Evolution/Baileys (v2.3.7 / 7.0.0-rc.9) não investigada a fundo.
+
+### Reinício automático da Evolution com aviso por e-mail (2026-12-29)
+
+- **Por que não pela API:** no código da v2.3.7 a fila de eventos da instância (`eventProcessingQueue`) só é recriada com um processo novo; reconectar ou usar `/instance/restart` a mantém. É a causa provável de ficar `open` sem receber, não comprovada.
+- **`evolution/vigia.js`** (healthcheck da Evolution nos dois composes, a cada 30s): se a conexão foi refeita mais de 2 min após a partida e já assentou por 1 min, chama o webhook `evolution-reiniciada` do n8n e encerra o processo 1; o Docker religa.
+- **n8n:** 2 nós novos (webhook + e-mail, mesma credencial SMTP e destinatário do alerta existente), no JSON do repositório e publicados.
+- **Testado:** 4 testes (`node --test "evolution/*.test.js"`). Reconexão forçada às 23:10:29; processo novo às 23:12:04, instância `open`, e-mail aceito pelo servidor SMTP. **Não testado:** uma queda espontânea com mensagens presas.
+- **Limites:** só age quando há reconexão; se a Evolution ficar surda sem cair, não percebe. Depois de ler um QR Code novo há um reinício extra, com e-mail.
