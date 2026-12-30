@@ -58,7 +58,7 @@ export function QuickReplies({ disabled, onSelect }: QuickRepliesProps) {
         disabled={disabled}
         aria-label="Respostas rápidas"
         aria-expanded={open}
-        className="rounded-xl border border-app bg-sunken p-3.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55"
+        className="rounded-xl border border-app bg-sunken p-3.5 baixa:p-3 celular:p-2.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55"
       >
         <MessageSquarePlus size={17} />
       </button>
@@ -66,7 +66,7 @@ export function QuickReplies({ disabled, onSelect }: QuickRepliesProps) {
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-20 mb-2 max-h-80 w-80 overflow-y-auto rounded-xl border border-app bg-raised p-2 shadow-panel"
+          className="absolute bottom-full left-0 z-20 mb-2 max-h-80 w-80 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-app bg-raised p-2 shadow-panel"
         >
           {grupos.length === 0 ? (
             <p className="px-2.5 py-2 text-[0.8125rem] text-muted">

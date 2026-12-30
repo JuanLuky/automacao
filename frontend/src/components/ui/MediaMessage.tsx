@@ -71,7 +71,7 @@ export function MediaMessage({ message }: MediaMessageProps) {
           <img
             src={url}
             alt={message.midia_nome_arquivo ?? "Imagem"}
-            className="max-h-64 max-w-[240px] rounded-lg object-cover"
+            className="max-h-[min(26rem,50vh)] max-w-[min(26rem,50vw)] rounded-lg"
           />
         </button>
         {lightboxAberto && (
@@ -96,7 +96,7 @@ export function MediaMessage({ message }: MediaMessageProps) {
 
   if (message.tipo === "video") {
     return (
-      <video controls className="max-h-64 max-w-[280px] rounded-lg">
+      <video controls className="max-h-[min(26rem,50vh)] max-w-[min(26rem,50vw)] rounded-lg">
         <source src={url} type={message.midia_mimetype ?? undefined} />
       </video>
     );

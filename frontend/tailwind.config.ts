@@ -30,6 +30,11 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Tela baixa (notebook 1366x768 e afins): compacta o chat na vertical.
+      screens: {
+        baixa: { raw: "(max-height: 800px)" },
+        celular: { raw: "(max-width: 639px)" },
+      },
       colors: {
         // Tokens semânticos exigidos pelo Tremor (Card, Tooltip, eixos dos
         // gráficos etc. — nomes fixos, ver classes "tremor-*"/"dark-tremor-*"

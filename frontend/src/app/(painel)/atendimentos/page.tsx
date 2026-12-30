@@ -134,6 +134,8 @@ function LinhaConversa({
 
   function handleMouseEnter() {
     if (!previewOnHover || !botaoRef.current) return;
+    // Toque também dispara mouseenter: sem isto a prévia abriria no celular.
+    if (!window.matchMedia("(hover: hover)").matches) return;
     cancelarFechamento();
     const rect = botaoRef.current.getBoundingClientRect();
     hoverTimerRef.current = setTimeout(() => {
@@ -936,7 +938,7 @@ export default function AtendimentosPage() {
                 Reabrir
               </Button>
             </div>
-            <div className="min-h-0 flex-1 px-5 py-4">
+            <div className="min-h-0 flex-1 px-5 py-4 baixa:px-3 baixa:py-2 celular:px-3 celular:py-2">
               <ConversaPanel
                 conversationId={selecionada.id}
                 onSair={() => setSelecionadaId(null)}
@@ -944,7 +946,7 @@ export default function AtendimentosPage() {
             </div>
           </div>
         ) : (
-          <div className="min-h-0 flex-1 px-5 py-4">
+          <div className="min-h-0 flex-1 px-5 py-4 baixa:px-3 baixa:py-2 celular:px-3 celular:py-2">
             <ConversaPanel
               conversationId={selecionada.id}
               onSair={() => setSelecionadaId(null)}

@@ -12,7 +12,7 @@ export default function ConversaPage() {
 
   // 8rem = header fixo (4rem) + o py-8 do <main> do layout.
   return (
-    <div className="h-[calc(100vh-8rem)]">
+    <div className="h-[calc(100dvh-8rem)]">
       <ConversaPanel conversationId={id} onSair={() => router.push("/atendimentos")} />
     </div>
   );

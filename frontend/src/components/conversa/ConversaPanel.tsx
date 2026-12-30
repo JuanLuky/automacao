@@ -635,8 +635,8 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-app pb-4">
-        <div className="flex items-start gap-3">
+      <header className="mb-4 flex flex-wrap items-start justify-between gap-4 border-b border-app pb-4 baixa:mb-2 baixa:gap-2 baixa:pb-2 lg:baixa:flex-nowrap lg:baixa:items-center celular:mb-2 celular:flex-nowrap celular:gap-2 celular:pb-2">
+        <div className="flex items-start gap-3 lg:baixa:min-w-0 lg:baixa:items-center celular:min-w-0">
           <button
             type="button"
             onClick={onSair}
@@ -651,12 +651,12 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
             alt={conversa.cliente_nome || nomeWhatsapp || "Conversa"}
             tipo={conversa.tipo}
             size={44}
-            className="mt-0.5"
+            className="mt-0.5 celular:hidden"
             loading={carregandoAvatar}
           />
 
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="baixa:flex baixa:flex-wrap baixa:items-center baixa:gap-x-3 baixa:gap-y-0.5">
+            <div className="flex flex-wrap items-center gap-2 baixa:w-full">
               {/* "cliente_nome" de grupo quase sempre vem vazio (ver
                   "Grupos do WhatsApp" no CLAUDE.md) — enquanto a busca ao
                   vivo do nome não volta, mostra um skeleton em vez de
@@ -676,7 +676,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                 </span>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-secondary">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-secondary baixa:mt-0 baixa:text-[0.75rem]">
               <span className="flex items-center gap-1">
                 {conversa.tipo === "grupo" ? (
                   <MessagesSquare size={13} />
@@ -703,7 +703,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               )}
             </div>
             {conversa.tipo === "cliente" && (
-              <div className="mt-2">
+              <div className="mt-2 baixa:mt-0">
                 <ClientTagsPicker
                   telefone={conversa.telefone}
                   tagsAtuais={tagsCliente}
@@ -715,14 +715,14 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
         </div>
 
         {conversa.tipo === "cliente" && conversa.status !== "finalizado" && (
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="ghost"
               className="!px-3.5 !py-2 text-[0.8125rem]"
               onClick={() => setTransferindo((v) => !v)}
             >
               <ArrowRightLeft size={15} />
-              Transferir
+              <span className="celular:sr-only">Transferir</span>
             </Button>
             <Button
               variant="ghost"
@@ -731,13 +731,13 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               onClick={() => setConfirmandoFinalizar(true)}
             >
               <CheckCircle2 size={15} />
-              Finalizar
+              <span className="celular:sr-only">Finalizar</span>
             </Button>
           </div>
         )}
 
         {conversa.tipo === "cliente" && conversa.status === "finalizado" && (
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Button
               variant="ghost"
               className="!px-3.5 !py-2 text-[0.8125rem]"
@@ -813,7 +813,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
 
       <div
         ref={scrollRef}
-        className="flex-1 space-y-3 overflow-y-auto rounded-xl border border-app bg-sunken p-4"
+        className="flex-1 space-y-3 overflow-y-auto rounded-xl border border-app bg-sunken p-4 baixa:space-y-2 baixa:p-3 celular:p-3"
       >
         {mensagens.length === 0 && (
           <p className="py-8 text-center text-[0.875rem] text-muted">
@@ -944,7 +944,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                       type="button"
                       onClick={() => iniciarEdicao(m)}
                       aria-label="Editar mensagem"
-                      className="rounded-md p-1 text-muted transition-colors hover:text-primary"
+                      className="rounded-md p-1 celular:p-2.5 text-muted transition-colors hover:text-primary"
                     >
                       <Pencil size={13} />
                     </button>
@@ -954,7 +954,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                       type="button"
                       onClick={() => setConfirmandoApagarId(m.id)}
                       aria-label="Apagar mensagem para todos"
-                      className="rounded-md p-1 text-muted transition-colors hover:text-alert"
+                      className="rounded-md p-1 celular:p-2.5 text-muted transition-colors hover:text-alert"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -1076,7 +1076,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
         </div>
       )}
 
-      <form onSubmit={handleEnviar} className={`flex items-end gap-3 ${anexo ? "mt-2" : "mt-4"}`}>
+      <form onSubmit={handleEnviar} className={`flex items-end gap-3 baixa:mt-2 baixa:gap-2 celular:mt-2 celular:gap-1.5 ${anexo ? "mt-2" : "mt-4"}`}>
         <QuickReplies
           disabled={!podeResponder || gravando}
           onSelect={(template) =>
@@ -1125,7 +1125,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               onClick={() => fileInputRef.current?.click()}
               disabled={!podeResponder}
               aria-label="Anexar arquivo"
-              className="rounded-xl border border-app p-3.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55"
+              className="rounded-xl border border-app p-3.5 baixa:p-3 celular:p-2.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55"
             >
               <Paperclip size={17} />
             </button>
@@ -1134,7 +1134,8 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               onClick={iniciarGravacao}
               disabled={!podeResponder}
               aria-label="Gravar áudio"
-              className="rounded-xl border border-app p-3.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55"
+              // No celular, some enquanto há texto: sobra espaço pra escrever.
+              className={`${texto ? "celular:hidden " : ""}rounded-xl border border-app p-3.5 baixa:p-3 celular:p-2.5 text-secondary transition-colors hover:border-mist-500 hover:text-primary disabled:cursor-not-allowed disabled:opacity-55`}
             >
               <Mic size={17} />
             </button>
@@ -1149,7 +1150,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                   : "Esta conversa não está mais em atendimento."
               }
               rows={1}
-              className="max-h-32 flex-1 resize-none rounded-xl border border-app bg-sunken px-4 py-3.5 text-[0.9375rem] text-primary placeholder:text-muted/60 focus:border-tide-500 focus:bg-raised focus:outline-none focus:ring-4 focus:ring-tide-500/12 disabled:cursor-not-allowed disabled:opacity-55"
+              className="max-h-32 min-w-0 flex-1 resize-none rounded-xl border border-app bg-sunken px-4 py-3.5 baixa:py-2.5 text-[0.9375rem] placeholder:whitespace-nowrap celular:px-3 celular:py-2 celular:text-base celular:[field-sizing:content] text-primary placeholder:text-muted/60 focus:border-tide-500 focus:bg-raised focus:outline-none focus:ring-4 focus:ring-tide-500/12 disabled:cursor-not-allowed disabled:opacity-55"
             />
           </>
         )}
@@ -1158,7 +1159,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           type="submit"
           loading={enviando}
           disabled={!podeResponder || gravando || (!texto.trim() && !anexo)}
-          className="!px-4 !py-3.5"
+          className="!px-4 !py-3.5 baixa:!py-3 celular:!px-3"
         >
           <Send size={17} />
         </Button>

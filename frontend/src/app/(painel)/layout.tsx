@@ -203,14 +203,14 @@ export default function PainelLayout({
       <TagsProvider>
       <NotificationsProvider>
         {/* No inbox a página não rola: é uma coluna flex de altura fixa
-            (h-screen) com o <main> comendo o resto — assim a rolagem
+            (h-dvh) com o <main> comendo o resto — assim a rolagem
             acontece só dentro da lista e do histórico. Calcular
             "100vh menos o header" na mão errava por 1px (a borda do
             header), e a página ganhava um scroll fantasma. */}
         <div
           className={
             inbox
-              ? "flex h-screen flex-col overflow-hidden bg-surface"
+              ? "flex h-dvh flex-col overflow-hidden bg-surface"
               : "min-h-screen bg-surface"
           }
         >

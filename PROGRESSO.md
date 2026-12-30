@@ -980,3 +980,16 @@ Testado: tsc dos dois lados e build das imagens; com telefone fictício direto n
 - **Testado:** 6 testes do backend e tsc dos dois lados. Migration aplicada no banco local e imagens reconstruídas; com a Evolution parada e uma conversa fictícia (apagada depois), a API respondeu 400 e gravou `envio_falhou = true`. **Não testado:** o aviso no navegador e o reenvio com WhatsApp real.
 - **Ao subir:** rodar `npm run migration:run` antes do backend novo, senão a leitura de mensagens quebra por falta da coluna.
 - **Build do painel:** falhou uma vez em `next/font` (download das fontes do Google) e passou ao repetir. Se acontecer na VPS, repetir o build.
+
+### Chat legível em notebook 1366x768 (2026-12-29)
+
+- Variante `baixa:` no `tailwind.config.ts` (altura da janela até 800px): cabeçalho do chat em menos linhas, margens e campo de mensagem menores. Acima disso o espaçamento não muda.
+- Foto e vídeo no chat: até 26rem de largura e 50% da altura da janela (antes 240px/280px de largura), sem cortar a foto.
+- Medido com dados fictícios, janela 1366x633: área de mensagens de 348 para 426px de altura (telefone na linha abaixo do nome), foto 4:3 de 240x180 para 416x312. Conferido também em 1280x585, 1440x765, 1920x945 e 390x700.
+
+### Chat no celular (2026-12-29)
+
+- Variante `celular:` (largura até 639px) no `tailwind.config.ts`: Transferir/Finalizar só com ícone ao lado do nome, campo de mensagem maior, que cresce com o texto, e fonte de 16px (abaixo disso o iPhone dá zoom ao focar). O microfone some enquanto há texto.
+- `h-dvh` no lugar de `h-screen` no layout do painel: a barra de endereço do navegador do celular não cobre o campo de mensagem.
+- A prévia ao passar o mouse na Fila não abre mais por toque.
+- Conferido com emulação de toque e dados fictícios (320 a 768px); 1366x633 e 1920x945 mantiveram as medidas. **Não testado:** aparelho real, teclado aberto e gravação de áudio. Deitado (740x360) sobram só ~104px para as mensagens.
