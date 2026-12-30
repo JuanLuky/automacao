@@ -69,6 +69,8 @@ export interface Message {
   // apagada"), mesmo o texto original ainda vindo no campo "mensagem".
   editado_em?: string | null;
   apagado_em?: string | null;
+  // O WhatsApp não recebeu a mensagem do atendente.
+  envio_falhou?: boolean;
 }
 
 export interface Conversation {

@@ -106,6 +106,10 @@ export class Message {
   @Column({ type: 'timestamptz', nullable: true })
   apagado_em: Date | null;
 
+  // A Evolution API recusou ou não respondeu ao envio (só origem = atendente).
+  @Column({ type: 'boolean', default: false })
+  envio_falhou: boolean;
+
   @CreateDateColumn({ type: 'timestamptz' })
   criado_em: Date;
 }

@@ -963,3 +963,20 @@ Problema: a primeira mensagem do cliente ia para `bot_sessions` sem o id do What
 Testado: tsc dos dois lados e build das imagens; com telefone fictício direto no backend, apagar devolve 200 e marca só a mensagem certa, id inexistente dá 404 e sem chave dá 401. **Não testado:** WhatsApp real, o fluxo do n8n de ponta a ponta, mídia, a conversa nascendo com mensagem apagada, `terminaCom` e o visual no navegador.
 
 **Atualização (2026-12-29):** o usuário informou que testou tudo e está funcionando; os itens "não testado" acima e a pendência de testar edição/apagamento com WhatsApp real ficam encerrados. Próximo passo: VPS (`ROTEIRO-VPS.md`), quando for comprada.
+
+### Assumir sem corrida e primeiros testes do backend (2026-12-29)
+
+- **Problema:** `ConversationsService.assumir` lia o status e depois salvava; dois atendentes clicando juntos conseguiam assumir a mesma conversa e valia o último.
+- **Correção:** o `UPDATE` só altera se o status ainda for `aguardando`; quem perde recebe 400 "Outro atendente já assumiu esta conversa.".
+- **Testes:** `npm test` no `backend/` (executor nativo do Node + `ts-node`, sem dependência nova; o padrão de arquivos exige Node 21+). Três testes em `conversations.service.spec.ts`, com repositório em memória. O de concorrência falhou antes da correção e passou depois. No Postgres real, a segunda tentativa de assumir foi recusada, mas já na checagem inicial. **Não testado:** o empate exato no Postgres real nem o navegador.
+- **Pendências da análise do projeto:** falha de envio ao WhatsApp não fica marcada na mensagem; nada no banco impede duas conversas abertas do mesmo telefone; faltam índices (ex.: `messages.conversation_id`).
+
+### Mensagem não enviada fica marcada (2026-12-29)
+
+- **Problema:** `MessagesService.create` grava antes de enviar; se a Evolution API falhasse, a mensagem ficava no histórico como se tivesse saído.
+- **Backend:** coluna `messages.envio_falhou` (migration `AddMessageEnvioFalhou`). Na falha, marca a mensagem, emite `nova_mensagem` já marcada e responde 400 com um texto claro (antes era 500). Sem `instance`, recusa antes de gravar.
+- **Painel:** `components/ui/AvisoNaoEnviada.tsx` no chat e na prévia; mensagem não enviada não oferece editar/apagar. O texto continua no campo, então reenviar é clicar em Enviar de novo (cria outra mensagem; a que falhou fica no histórico). Sem reenvio automático.
+- **Limite:** falhas antigas não são marcadas. Se a conexão cair depois de a Evolution aceitar, a mensagem pode ter saído mesmo marcada. Aceite da Evolution não garante entrega no celular do cliente.
+- **Testado:** 6 testes do backend e tsc dos dois lados. Migration aplicada no banco local e imagens reconstruídas; com a Evolution parada e uma conversa fictícia (apagada depois), a API respondeu 400 e gravou `envio_falhou = true`. **Não testado:** o aviso no navegador e o reenvio com WhatsApp real.
+- **Ao subir:** rodar `npm run migration:run` antes do backend novo, senão a leitura de mensagens quebra por falta da coluna.
+- **Build do painel:** falhou uma vez em `next/font` (download das fontes do Google) e passou ao repetir. Se acontecer na VPS, repetir o build.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2 } from "lucide-react";
 import { AvisoApagada, ESTILO_APAGADA } from "@/components/ui/AvisoApagada";
+import { AvisoNaoEnviada } from "@/components/ui/AvisoNaoEnviada";
 import { getMessages, normalizeError } from "@/lib/api";
 import { ehAvisoAdministrativo } from "@/lib/messages";
 import { formatDateTime } from "@/lib/time";
@@ -126,6 +127,7 @@ export function ConversaPreviewPopover({
                 >
                   {apagadaPeloCliente && <AvisoApagada />}
                   {m.mensagem || <span className="italic opacity-70">[mídia]</span>}
+                  {m.envio_falhou && <AvisoNaoEnviada />}
                 </div>
                 <p className="mt-0.5 px-1 text-[0.625rem] text-muted">
                   {formatDateTime(m.criado_em)}

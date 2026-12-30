@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { AvisoApagada, ESTILO_APAGADA } from "@/components/ui/AvisoApagada";
+import { AvisoNaoEnviada } from "@/components/ui/AvisoNaoEnviada";
 import { FotoUsuario } from "@/components/ui/FotoUsuario";
 import { Button } from "@/components/ui/Button";
 import { ClientTagsPicker } from "@/components/ui/ClientTagsPicker";
@@ -852,7 +853,10 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           // WhatsApp permite (mesmas janelas checadas de verdade no
           // backend — aqui só decide se o botão aparece).
           const mensagemPropria =
-            m.origem === "atendente" && m.atendente?.id === user?.id && !m.apagado_em;
+            m.origem === "atendente" &&
+            m.atendente?.id === user?.id &&
+            !m.apagado_em &&
+            !m.envio_falhou;
           const decorridoDesdeEnvio = Date.now() - new Date(m.criado_em).getTime();
           const podeEditar =
             mensagemPropria &&
@@ -1039,6 +1043,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                     {formatTime(m.criado_em)}
                     {!m.apagado_em && m.editado_em && " · editado"}
                   </p>
+                  {m.envio_falhou && <AvisoNaoEnviada />}
                 </div>
               )}
             </div>

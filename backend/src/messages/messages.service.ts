@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -127,6 +128,8 @@ function semSenha(
 
 @Injectable()
 export class MessagesService {
+  private readonly logger = new Logger(MessagesService.name);
+
   constructor(
     @InjectRepository(Message)
     private readonly messagesRepository: Repository<Message>,
@@ -261,6 +264,16 @@ export class MessagesService {
       }
     }
 
+    // Antes de gravar: sem instance não há envio possível.
+    const instance = dto.instance;
+    const enviarAoWhatsapp =
+      dto.origem === MessageOrigin.ATENDENTE && !dto.origem_externa;
+    if (enviarAoWhatsapp && !instance) {
+      throw new BadRequestException(
+        'Campo "instance" é obrigatório para mensagens do atendente.',
+      );
+    }
+
     const tipo = dto.tipo ?? MessageTipo.TEXTO;
 
     // Quem está "respondendo agora": pra conversa de cliente é sempre quem
@@ -377,12 +390,7 @@ export class MessagesService {
     // pelo WhatsApp (via n8n) — reenviá-las de volta seria um eco.
     // Mensagem origem_externa já foi entregue fora do sistema (mandada
     // direto do celular conectado) — só registra no histórico, não envia.
-    if (dto.origem === MessageOrigin.ATENDENTE && !dto.origem_externa) {
-      if (!dto.instance) {
-        throw new BadRequestException(
-          'Campo "instance" é obrigatório para mensagens do atendente.',
-        );
-      }
+    if (enviarAoWhatsapp && instance) {
       // Assinatura "Nome - SETOR" só no texto enviado ao WhatsApp — o
       // registro em banco (dto.mensagem) fica limpo, já que o frontend
       // mostra o atendente separadamente via mensagem.atendente.
@@ -392,47 +400,56 @@ export class MessagesService {
         ? `${assinatura}\n\n${textoExibicao}`
         : textoExibicao;
 
-      // Nota de voz não aceita legenda no protocolo do WhatsApp (o app
-      // nativo nem mostra essa opção) — se o atendente digitou algo de
-      // verdade (não é só o placeholder "[áudio]"), manda como mensagem de
-      // texto separada, em vez de simplesmente descartar o que foi digitado.
-      if (tipo === MessageTipo.AUDIO && dto.mensagem.trim()) {
-        await this.evolutionService.enviarMensagem(
-          dto.instance,
-          conversa.telefone,
-          textoWhatsapp,
-        );
-      }
+      let enviada: Awaited<ReturnType<EvolutionService["enviarMensagem"]>> | undefined;
+      try {
+        // Nota de voz não aceita legenda no protocolo do WhatsApp (o app
+        // nativo nem mostra essa opção) — se o atendente digitou algo de
+        // verdade (não é só o placeholder "[áudio]"), manda como mensagem de
+        // texto separada, em vez de simplesmente descartar o que foi digitado.
+        if (tipo === MessageTipo.AUDIO && dto.mensagem.trim()) {
+          await this.evolutionService.enviarMensagem(
+            instance,
+            conversa.telefone,
+            textoWhatsapp,
+          );
+        }
 
-      const enviada =
-        tipo === MessageTipo.AUDIO && midiaBase64
-          ? await this.evolutionService.enviarAudioVoz(
-              dto.instance,
-              conversa.telefone,
-              midiaBase64,
-            )
-          : tipo !== MessageTipo.TEXTO && midiaBase64 && midiaMimetype
-            ? await this.evolutionService.enviarMidia(
-                dto.instance,
+        enviada =
+          tipo === MessageTipo.AUDIO && midiaBase64
+            ? await this.evolutionService.enviarAudioVoz(
+                instance,
                 conversa.telefone,
-                {
-                  mediatype: MEDIATYPE_EVOLUTION_POR_TIPO[tipo] ?? "document",
-                  mimetype: midiaMimetype,
-                  caption: textoWhatsapp,
-                  fileName: midiaNomeArquivo,
-                  mediaBase64: midiaBase64,
-                },
+                midiaBase64,
               )
-            : await this.evolutionService.enviarMensagem(
-                dto.instance,
-                conversa.telefone,
-                textoWhatsapp,
-              );
+            : tipo !== MessageTipo.TEXTO && midiaBase64 && midiaMimetype
+              ? await this.evolutionService.enviarMidia(
+                  instance,
+                  conversa.telefone,
+                  {
+                    mediatype: MEDIATYPE_EVOLUTION_POR_TIPO[tipo] ?? "document",
+                    mimetype: midiaMimetype,
+                    caption: textoWhatsapp,
+                    fileName: midiaNomeArquivo,
+                    mediaBase64: midiaBase64,
+                  },
+                )
+              : await this.evolutionService.enviarMensagem(
+                  instance,
+                  conversa.telefone,
+                  textoWhatsapp,
+                );
+      } catch (erro) {
+        // Não relança aqui: o painel ainda precisa receber a mensagem já
+        // marcada (evento abaixo) antes do erro.
+        this.logger.error(`Falha ao enviar a mensagem ${id} ao WhatsApp: ${erro}`);
+        mensagem.envio_falhou = true;
+        await this.messagesRepository.update(id, { envio_falhou: true });
+      }
 
       // Guarda o id que a Evolution API devolveu pra essa mensagem — é o
       // que permite reconhecer o eco dela (webhook "fromMe") mais tarde e
       // não duplicar no histórico (ver dedup no início deste método).
-      if (enviada.id) {
+      if (enviada?.id) {
         mensagem.evolution_message_id = enviada.id;
         await this.messagesRepository.update(mensagem.id, {
           evolution_message_id: enviada.id,
@@ -467,6 +484,11 @@ export class MessagesService {
       conversa_tipo: conversa.tipo,
       conversa_departamento_id: conversa.departamento_id,
     });
+    if (mensagem.envio_falhou) {
+      throw new BadRequestException(
+        "A mensagem não foi enviada ao WhatsApp. Verifique a conexão e tente de novo.",
+      );
+    }
     return { ...mensagem, atendente: atendenteSemSenha };
   }
 
