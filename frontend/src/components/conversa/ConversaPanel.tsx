@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -402,8 +403,19 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
   function handleSelecionarArquivo(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = ""; // permite selecionar o mesmo arquivo de novo depois
-    if (!file) return;
+    if (file) anexarArquivo(file);
+  }
 
+  // Ctrl+V de um print. Se houver texto junto (célula do Excel, trecho do
+  // Word), vale a colagem normal do texto.
+  function handleColar(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const file = event.clipboardData.files[0];
+    if (!file || event.clipboardData.getData("text/plain")) return;
+    event.preventDefault();
+    anexarArquivo(file);
+  }
+
+  function anexarArquivo(file: File) {
     const tipo = MIME_PARA_TIPO[file.type];
     if (!tipo) {
       setErro("Tipo de arquivo não suportado. Envie imagem (JPEG/PNG/WEBP), áudio (MP3/OGG/M4A), vídeo (MP4/3GPP) ou documento (PDF/DOC/XLS).");
@@ -1143,6 +1155,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={handleKeyDown}
+              onPaste={handleColar}
               disabled={!podeResponder || enviando}
               placeholder={
                 podeResponder

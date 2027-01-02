@@ -1016,3 +1016,10 @@ Testado: tsc dos dois lados e build das imagens; com telefone fictício direto n
 - **Testado:** 9 testes do backend; no banco local, 6 criações simultâneas de um telefone fictício deram 1 conversa com as 6 mensagens (dados apagados depois). **Não testado:** pelo WhatsApp real.
 - **Limites:** nessa corrida o n8n ainda pode mandar a confirmação do setor mais de uma vez. Num banco que já tenha duplicadas abertas, a migration falha sem alterar nada: finalizar uma delas e rodar de novo.
 - **Achado à parte:** `migration:generate` aponta diferenças antigas entre entidades e banco (`client_tags`, `atendimento_config`, `IDX_messages_evolution_message_id`). Revisar o SQL gerado, porque ele apagaria essas restrições.
+
+### PDF com legenda e Ctrl+V de print (2027-01-02)
+
+- **Defeito:** o WhatsApp manda documento com legenda dentro de `documentWithCaptionMessage`, que o nó "Extrair Dados da Mensagem" do n8n não abria. A mensagem virava texto vazio: perdia o arquivo e o texto. Imagem e vídeo com legenda já funcionavam.
+- **Correção:** só nesse nó, no JSON do repositório e publicada no n8n. Backup do fluxo anterior (contém chaves): `/home/node/.n8n/fluxo-antes-legenda.json`, no container.
+- **Painel:** Ctrl+V de imagem no campo de digitar vira anexo, com as mesmas validações do clipe. Se a área de transferência também tiver texto, cola o texto.
+- **Testado:** o nó com mensagens simuladas (antes e depois) e a checagem de tipos do painel. **Não testado:** PDF com legenda pelo WhatsApp real e a colagem no navegador.
