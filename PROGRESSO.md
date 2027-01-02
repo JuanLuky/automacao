@@ -1023,3 +1023,11 @@ Testado: tsc dos dois lados e build das imagens; com telefone fictício direto n
 - **Correção:** só nesse nó, no JSON do repositório e publicada no n8n. Backup do fluxo anterior (contém chaves): `/home/node/.n8n/fluxo-antes-legenda.json`, no container.
 - **Painel:** Ctrl+V de imagem no campo de digitar vira anexo, com as mesmas validações do clipe. Se a área de transferência também tiver texto, cola o texto.
 - **Testado:** o nó com mensagens simuladas (antes e depois) e a checagem de tipos do painel. **Não testado:** PDF com legenda pelo WhatsApp real e a colagem no navegador.
+
+### Histórico anterior no chat e filtro por data em Finalizadas (2027-01-02)
+
+- **Carregar mensagens antigas:** botão no topo do chat. Primeiro completa a conversa atual; depois traz, a cada clique, o atendimento anterior inteiro do mesmo telefone, com anexos (`GET /conversations/:id/anterior`). Mensagem de atendimento anterior é só leitura.
+- **Data no chat:** uma etiqueta por dia (DD/MM/AAAA), em atendimento e em finalizadas, indicando quando o trecho é de um atendimento anterior.
+- **Filtro por data em Finalizadas:** passou a considerar os dias com mensagem, não a data de criação, e com data escolhida inclui clientes que já têm conversa aberta. Abrir o cliente traz inteiros os atendimentos desde a data "De".
+- **Isolamento mantido:** atendente não vê atendimento anterior de outro setor; admin e supervisor veem todos.
+- **Testado:** 10 testes do backend, consultas no Postgres real em transação desfeita e o painel no navegador com API simulada. **Não testado:** com atendimentos reais.

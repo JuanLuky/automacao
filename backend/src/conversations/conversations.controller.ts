@@ -79,6 +79,14 @@ export class ConversationsController {
     return this.conversationsService.buscarPorId(id, req.user);
   }
 
+  // Atendimento anterior do mesmo telefone ({ id: null } se não houver) —
+  // botão "Carregar mensagens antigas" do chat.
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/anterior')
+  buscarAnterior(@Param('id') id: string, @Req() req: any) {
+    return this.conversationsService.buscarAnterior(id, req.user);
+  }
+
   // Nome/foto ao vivo do WhatsApp (grupo) ou só foto (cliente, o nome já
   // vem salvo na conversa) — usado pelos avatares na fila/grupos/chat. Ver
   // ConversationsService.buscarInfoWhatsapp.

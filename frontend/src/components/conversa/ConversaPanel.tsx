@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -51,15 +52,17 @@ import {
   editMessage,
   finishConversation,
   getClientTags,
+  getConversaAnteriorId,
   getConversation,
   getConversationParticipantAvatar,
   getMessages,
+  getTodasMensagens,
   normalizeError,
   reopenConversation,
   sendMessage,
   transferConversation,
 } from "@/lib/api";
-import { formatTime } from "@/lib/time";
+import { formatDate, formatTime } from "@/lib/time";
 import { ehAvisoAdministrativo } from "@/lib/messages";
 import { resolverTemplate } from "@/lib/quickReplies";
 import type { Conversation, Message, MessageTipo, Tag } from "@/types";
@@ -139,6 +142,8 @@ interface ConversaPanelProps {
    * limpa a seleção e mantém a lista.
    */
   onSair: () => void;
+  /** Filtro "De" das finalizadas (AAAA-MM-DD): já abre com os atendimentos anteriores desde esse dia. */
+  desde?: string;
 }
 
 /**
@@ -147,7 +152,7 @@ interface ConversaPanelProps {
  * inbox (/atendimentos) sem duplicar nada. Ocupa a altura que o pai der —
  * quem define quanto é o container de fora.
  */
-export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
+export function ConversaPanel({ conversationId, onSair, desde }: ConversaPanelProps) {
   const id = conversationId;
   const { user } = useAuth();
   const { autoMessages } = useAutoMessages();
@@ -165,6 +170,10 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
   const [paginaMensagens, setPaginaMensagens] = useState(1);
   const [temMensagensAntigas, setTemMensagensAntigas] = useState(false);
   const [carregandoAntigas, setCarregandoAntigas] = useState(false);
+  // Próximo atendimento anterior do mesmo cliente a carregar no topo.
+  const [anteriorId, setAnteriorId] = useState<string | null>(null);
+  const idAtualRef = useRef(id);
+  idAtualRef.current = id;
   // Ao prependar mensagens antigas, o efeito de scroll não pode pular
   // pro fim da conversa.
   const ignorarScrollRef = useRef(false);
@@ -225,18 +234,34 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
 
   const carregar = useCallback(async () => {
     try {
-      const [conversaData, mensagensData] = await Promise.all([
+      const [conversaData, mensagensData, primeiroAnterior] = await Promise.all([
         getConversation(id),
         getMessages(id, 1),
+        // Sem o histórico anterior o atendimento ainda precisa abrir.
+        getConversaAnteriorId(id).catch(() => null),
       ]);
+      // Encerrada abre inteira; em andamento, só as mais recentes.
+      const abrirInteira =
+        conversaData?.status === "finalizado" && mensagensData.total_paginas > 1;
+      let iniciais = abrirInteira ? await getTodasMensagens(id) : mensagensData.dados;
+      let anterior = primeiroAnterior;
+      while (desde && anterior) {
+        const antigas = await getTodasMensagens(anterior);
+        const ultima = antigas[antigas.length - 1];
+        if (ultima && new Date(ultima.criado_em) < new Date(`${desde}T00:00:00`)) break;
+        iniciais = [...antigas, ...iniciais];
+        anterior = await getConversaAnteriorId(anterior);
+      }
+      if (idAtualRef.current !== id) return;
       setConversa(conversaData);
-      setMensagens(mensagensData.dados);
+      setMensagens(iniciais);
       setPaginaMensagens(1);
-      setTemMensagensAntigas(mensagensData.total_paginas > 1);
+      setTemMensagensAntigas(!abrirInteira && mensagensData.total_paginas > 1);
+      setAnteriorId(anterior);
     } catch (error) {
       setErro(normalizeError(error).message);
     }
-  }, [id]);
+  }, [id, desde]);
 
   useEffect(() => {
     carregar();
@@ -270,11 +295,24 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
   }, [mensagens.length]);
 
   const carregarMensagensAntigas = useCallback(async () => {
-    if (carregandoAntigas || !temMensagensAntigas) return;
+    if (carregandoAntigas || (!temMensagensAntigas && !anteriorId)) return;
     setCarregandoAntigas(true);
     try {
+      // Esta conversa já está toda na tela: traz o atendimento anterior.
+      if (!temMensagensAntigas && anteriorId) {
+        const [antigas, proximoAnterior] = await Promise.all([
+          getTodasMensagens(anteriorId),
+          getConversaAnteriorId(anteriorId),
+        ]);
+        if (idAtualRef.current !== id) return;
+        ignorarScrollRef.current = antigas.length > 0;
+        setMensagens((atuais) => [...antigas, ...atuais]);
+        setAnteriorId(proximoAnterior);
+        return;
+      }
       const proxima = paginaMensagens + 1;
       const { dados, total_paginas } = await getMessages(id, proxima);
+      if (idAtualRef.current !== id) return;
       ignorarScrollRef.current = true;
       setMensagens((atuais) => {
         const ids = new Set(atuais.map((m) => m.id));
@@ -287,7 +325,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
     } finally {
       setCarregandoAntigas(false);
     }
-  }, [id, paginaMensagens, temMensagensAntigas, carregandoAntigas]);
+  }, [id, paginaMensagens, temMensagensAntigas, carregandoAntigas, anteriorId]);
 
   // Busca a foto de cada participante do grupo que ainda não foi buscado
   // nesta tela (novo telefone aparecendo numa mensagem, ex: mais alguém
@@ -833,22 +871,39 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           </p>
         )}
 
-        {temMensagensAntigas && (
+        {(temMensagensAntigas || anteriorId) && (
           <div className="flex justify-center">
             <button
               type="button"
               onClick={carregarMensagensAntigas}
               disabled={carregandoAntigas}
-              className="rounded-full border border-app bg-surface px-4 py-1.5 text-[0.8125rem] font-medium text-primary transition hover:bg-sunken disabled:opacity-50"
+              className="rounded-full px-3 py-1 text-[0.75rem] font-medium text-muted transition-colors hover:bg-raised hover:text-primary disabled:opacity-50"
             >
               {carregandoAntigas
                 ? "Carregando..."
-                : "Carregar mensagens anteriores"}
+                : "Carregar mensagens antigas"}
             </button>
           </div>
         )}
 
-        {mensagens.map((m) => {
+        {mensagens.map((m, i) => {
+          const anterior = mensagens[i - 1];
+          const mudouConversa = anterior?.conversation_id !== m.conversation_id;
+          const separador = (mudouConversa ||
+            formatDate(anterior.criado_em) !== formatDate(m.criado_em)) && (
+            <div className="flex justify-center py-1">
+              <span className="rounded-lg border border-app bg-raised px-3 py-1 text-[0.75rem] font-medium text-secondary">
+                {formatDate(m.criado_em)}
+                {m.conversation_id !== id
+                  ? " · Atendimento anterior"
+                  : mudouConversa &&
+                    anterior &&
+                    conversa.status !== "finalizado" &&
+                    " · Atendimento atual"}
+              </span>
+            </div>
+          );
+
           // Menu de setores e confirmação mandados pelo bot: origem
           // "sistema" igual aos avisos administrativos, mas é conteúdo de
           // verdade enviado ao cliente pelo número da empresa — mesmo "lado"
@@ -865,6 +920,7 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           // WhatsApp permite (mesmas janelas checadas de verdade no
           // backend — aqui só decide se o botão aparece).
           const mensagemPropria =
+            m.conversation_id === id &&
             m.origem === "atendente" &&
             m.atendente?.id === user?.id &&
             !m.apagado_em &&
@@ -878,19 +934,18 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
           const podeGerenciar = podeEditar || podeApagar;
           const editandoEstaMensagem = editandoId === m.id;
 
-          return m.origem === "sistema" && !mensagemBot ? (
+          const conteudo = m.origem === "sistema" && !mensagemBot ? (
             // rounded-xl (não rounded-full) porque agora também entra o
             // menu de setores reenviado pelo bot — várias linhas, não só
             // avisos curtos como "Conversa transferida." — em pílula
             // ficaria uma oval esticada e ilegível.
-            <div key={m.id} className="flex justify-center">
+            <div className="flex justify-center">
               <span className="max-w-[85%] whitespace-pre-wrap rounded-xl bg-raised px-3.5 py-2 text-center text-[0.75rem] leading-relaxed text-muted">
                 {m.mensagem}
               </span>
             </div>
           ) : (
             <div
-              key={m.id}
               className={`group flex flex-col ${estiloAtendente ? "items-end" : "items-start"}`}
             >
               {mensagemBot && (
@@ -1059,6 +1114,13 @@ export function ConversaPanel({ conversationId, onSair }: ConversaPanelProps) {
                 </div>
               )}
             </div>
+          );
+
+          return (
+            <Fragment key={m.id}>
+              {separador}
+              {conteudo}
+            </Fragment>
           );
         })}
       </div>

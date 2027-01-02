@@ -448,6 +448,21 @@ export async function getMessages(
   return data;
 }
 
+/** Conversa inteira em ordem cronológica — pra atendimentos já encerrados. */
+export async function getTodasMensagens(conversationId: string): Promise<Message[]> {
+  const mensagens = await buscarTodasPaginas<Message>(
+    `/conversations/${conversationId}/messages`,
+  );
+  // As páginas vêm da mais recente pra mais antiga.
+  return mensagens.sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+}
+
+/** Id do atendimento anterior do mesmo cliente, ou null se não houver. */
+export async function getConversaAnteriorId(id: string): Promise<string | null> {
+  const { data } = await api.get<{ id: string | null }>(`/conversations/${id}/anterior`);
+  return data.id;
+}
+
 export async function sendMessage(
   conversationId: string,
   payload: SendMessagePayload,

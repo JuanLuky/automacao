@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { QueryFailedError, Repository } from 'typeorm';
+import { LessThan, QueryFailedError, Repository } from 'typeorm';
 import {
   Conversation,
   UQ_TELEFONE_ABERTA,
@@ -227,9 +227,10 @@ export class ConversationsService {
         { busca: `%${filtros.busca}%` },
       );
     }
-    // Filtra pela data de criação (dia local do processo, ver CLAUDE.md
-    // sobre timestamptz/timezone) — não pela data de finalização, pra também
-    // funcionar em conversas que ainda não terminaram.
+    // Filtra pelas conversas que tiveram mensagem no período (dia local do
+    // processo, ver CLAUDE.md sobre timestamptz/timezone) — não pela data de
+    // criação: atendimento que começou num dia e seguiu no outro precisa
+    // aparecer nos dois.
     //
     // "new Date('YYYY-MM-DD')" é interpretado como meia-noite em UTC (spec do
     // JS), não no fuso local — combinado com o processo rodando em
@@ -238,15 +239,19 @@ export class ConversationsService {
     // "virou" 21h do dia anterior aqui). Construindo o Date a partir dos
     // componentes ano/mês/dia (em vez de fazer parse da string), o horário
     // 00:00/23:59 já nasce no fuso local certo.
-    if (filtros.data_inicio) {
-      qb.andWhere('conversation.criado_em >= :data_inicio', {
-        data_inicio: inicioDoDiaLocal(filtros.data_inicio),
-      });
-    }
-    if (filtros.data_fim) {
-      qb.andWhere('conversation.criado_em <= :data_fim', {
-        data_fim: fimDoDiaLocal(filtros.data_fim),
-      });
+    if (filtros.data_inicio || filtros.data_fim) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM messages msg
+                  WHERE msg.conversation_id = conversation.id
+                    ${filtros.data_inicio ? 'AND msg.criado_em >= :data_inicio' : ''}
+                    ${filtros.data_fim ? 'AND msg.criado_em <= :data_fim' : ''})`,
+        {
+          ...(filtros.data_inicio && {
+            data_inicio: inicioDoDiaLocal(filtros.data_inicio),
+          }),
+          ...(filtros.data_fim && { data_fim: fimDoDiaLocal(filtros.data_fim) }),
+        },
+      );
     }
 
     const { pagina, por_pagina, skip, take } = normalizarPaginacao(
@@ -572,6 +577,24 @@ export class ConversationsService {
     const conversa = await this.buscarOuFalhar(id);
     garantirAcessoConversa(usuario, conversa);
     return conversa;
+  }
+
+  // Pula atendimentos que o usuário não pode ver (outro setor) — o
+  // isolamento por departamento vale também pro histórico.
+  async buscarAnterior(
+    id: string,
+    usuario: UsuarioAutenticado,
+  ): Promise<{ id: string | null }> {
+    const conversa = await this.buscarPorId(id, usuario);
+    const anteriores = await this.conversationsRepository.find({
+      where: {
+        telefone: conversa.telefone,
+        criado_em: LessThan(conversa.criado_em),
+      },
+      order: { criado_em: 'DESC' },
+    });
+    const anterior = anteriores.find((c) => podeAcessarConversa(usuario, c));
+    return { id: anterior?.id ?? null };
   }
 
   // Nome + foto ao vivo do WhatsApp — nunca persistido (mesmo espírito de

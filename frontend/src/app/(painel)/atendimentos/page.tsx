@@ -363,7 +363,8 @@ export default function AtendimentosPage() {
               status: tab as ConversationStatus,
               // Cliente que voltou a falar não deve aparecer também no
               // histórico de finalizados — ele está é na fila/atendendo.
-              sem_ativo: tab === "finalizado" || undefined,
+              // Com data escolhida é consulta ao histórico: mostra todos.
+              sem_ativo: (ehFinalizadas && !dataInicio && !dataFim) || undefined,
               departamento_id: filtroDepartamento,
               pagina: ehFinalizadas ? paginaFinalizadas : 1,
               por_pagina: ehFinalizadas ? POR_PAGINA_FINALIZADAS : POR_PAGINA,
@@ -469,8 +470,8 @@ export default function AtendimentosPage() {
   // Conversation nova, ver findConversaAtivaPorTelefone) — sem agrupar, o
   // mesmo "Juan" aparecia três vezes na aba Todas. A lista mostra o
   // atendimento mais recente de cada telefone, como qualquer app de
-  // mensagem: uma linha por pessoa. O histórico dos anteriores continua
-  // acessível pela /fila, aba Finalizadas.
+  // mensagem: uma linha por pessoa. Os anteriores aparecem dentro do chat
+  // ("Carregar mensagens antigas", ou direto quando há filtro por data).
   const conversasVisiveis = useMemo(() => {
     const maisRecentePorTelefone = new Map<string, Conversation>();
     for (const c of conversas) {
@@ -942,6 +943,7 @@ export default function AtendimentosPage() {
               <ConversaPanel
                 conversationId={selecionada.id}
                 onSair={() => setSelecionadaId(null)}
+                desde={dataInicio || undefined}
               />
             </div>
           </div>

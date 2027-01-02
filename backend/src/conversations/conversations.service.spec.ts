@@ -146,3 +146,24 @@ test('reabrir quando outra conversa abriu no mesmo instante recusa', async () =>
     /Já existe uma conversa em aberto/,
   );
 });
+
+test('atendimento anterior: devolve o mais recente que o usuário pode ver', async () => {
+  const { service } = montar();
+  const conversa = (id: string, departamento_id: string) => ({
+    id,
+    departamento_id,
+    tipo: ConversationTipo.CLIENTE,
+    atendente_id: null,
+  });
+  (service as any).conversationsRepository.find = async () => [
+    conversa('outro-setor', 'd2'),
+    conversa('mesmo-setor', 'd1'),
+  ];
+  assert.deepEqual(await service.buscarAnterior('c1', atendente('a1')), {
+    id: 'mesmo-setor',
+  });
+  assert.deepEqual(
+    await service.buscarAnterior('c1', { ...atendente('a2'), role: 'admin' }),
+    { id: 'outro-setor' },
+  );
+});
